@@ -1,0 +1,19 @@
+.newsletter { margin-block: 2.5rem; padding-block: 1.5rem; border-block: 1px solid var(--line); max-width: 70ch; }
+.newsletter h2 { font-size: 1.35rem; margin: 0 0 .5rem; }
+.newsletter p { margin: .5rem 0 1rem; }
+.newsletter label { display: block; }
+.newsletter .signup-row { display: flex; gap: .75rem; margin-block: .5rem 1rem; }
+.newsletter input[type=email] { min-width: 0; flex: 1; background: var(--bg); color: var(--text); border: 1px solid var(--muted); padding: .65rem .75rem; font: inherit; border-radius: 0; }
+.newsletter button { min-height: 44px; background: none; color: var(--accent); border: 1px solid var(--accent); padding: .65rem 1rem; font: inherit; cursor: pointer; }
+.newsletter button:hover { background: var(--panel-soft); }
+.newsletter button:disabled { opacity: .65; cursor: wait; }
+.newsletter input:focus-visible,.newsletter button:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.newsletter .consent { display: flex; gap: .6rem; align-items: baseline; font-size: .9rem; }
+.newsletter [role=status] { min-height: 1.5em; color: var(--muted); font-size: .9rem; overflow-wrap: anywhere; }
+.newsletter .signup-trap { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.utility-tools { margin: 1.5rem 0 0; padding: 0; list-style: none; }
+.utility-tools li { padding-block: 1rem; border-top: 1px solid var(--line); }
+.utility-tools h4 { font: 500 1rem var(--font-label); margin: 0 0 .4rem; }
+.utility-tools p { margin: .3rem 0; }
+.utility-tools .card-actions { margin-top: .5rem; }
+@media(max-width:440px) { .newsletter .signup-row { flex-direction: column; } }

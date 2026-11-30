@@ -26,15 +26,18 @@ why:  one late outage + one priority correction</pre>
       <a href="report.html">Follow the actual replay ↗</a>
       <a href="https://github.com/abhikhur27/portfolio-utility-suite/tree/main/tools/afterfact">Code and setup ↗</a>
     </div>
-    <h2 class="index-label">History with a useful answer attached</h2>
+    <h2 class="index-label">Why not just look at the audit log?</h2>
+    <p>An audit log tells you what changed. It does not tell you which changes made a decision different. Imagine reviewing yesterday's maintenance assignments after an outage report arrives late. Re-running today's data loses the original context; reading every log line makes you do the comparison yourself.</p>
+    <p>AfterFact connects the two: replay the information available then, compute the revised assignment, and reduce the explanation to the corrections the model actually needs. The useful result is a short list of source records you can investigate, not another dashboard.</p>
+    <h2 class="index-label">Two clocks, one reproducible comparison</h2>
     <p>The SQLite journal accepts identical repeated events without adding duplicates and rolls back a batch if an existing event ID changes meaning. Replay respects both effective time and knowledge time, including corrections and deletions.</p>
     <p>An exact assignment solver covers as much job priority as possible, then minimizes travel cost. Skills, availability, and deadlines are hard constraints. The explanation removes changed facts until every retained correction is needed to reproduce the new result, with source event IDs attached.</p>
     <h2 class="index-label">Checked, not guessed</h2>
     <p>All 28 tests pass. The matching solver agrees with independent exhaustive enumeration on 200 seeded cases. In the synthetic example, three facts change, but only two are needed to reproduce the new assignment. The label-only update drops out.</p>
     <p><a class="evidence-link" href="report.json">Read the replay JSON</a> · <a class="evidence-link" href="events.json">Inspect the eight source events</a></p>
-    <h2 class="index-label">Keep the scope honest</h2>
+    <h2 class="index-label">Where it stops</h2>
     <p>This is a small-case investigation tool: at most 10 resources, 32 active jobs, and 12 changed facts per explanation. The result is deletion-1-minimal, not guaranteed to be the smallest possible set. It explains this model's decision, not real-world causality. Travel costs are inputs; there is no routing service or live dispatch.</p>
-    <p class="muted">Independent software project built with synthetic examples. No Palantir SDK or client data is used.</p>
+    <p class="muted">Bitemporal storage, assignment optimization and deletion-based reduction are established ideas. This tool puts them together around one question: which late corrections explain this changed assignment? The linked example is synthetic and reproducible.</p>
   </main>
 </body>
 </html>

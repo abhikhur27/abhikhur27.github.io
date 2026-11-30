@@ -13,6 +13,8 @@
   <link rel="stylesheet" href="../styles.css">
   <link rel="stylesheet" href="../portfolio.css">
   <link rel="stylesheet" href="../writing-feed.css">
+  <link rel="stylesheet" href="../newsletter.css">
+  <meta name="referrer" content="no-referrer">
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to content</a>
@@ -34,6 +36,22 @@
       <h1>Blog + LinkedIn</h1>
       <p>Posts from here and LinkedIn, newest first.</p>
     </div>
+    <section class="newsletter" data-newsletter-manage hidden aria-label="Manage newsletter subscription">
+      <h2>Abhi's notes</h2><button type="button">Confirm my subscription</button><p role="status" aria-live="polite"></p>
+    </section>
+    <section id="newsletter" class="newsletter" aria-labelledby="newsletter-title">
+      <h2 id="newsletter-title">See you Monday?</h2>
+      <p>I'm writing here every Monday. Get the new posts at 8 AM Central, without remembering to check the site.</p>
+      <form data-newsletter-form method="post" action="https://qrqgipnjlxjrbqgzrevj.supabase.co/functions/v1/newsletter">
+        <label for="newsletter-email">Your email</label>
+        <div class="signup-row"><input id="newsletter-email" name="email" type="email" autocomplete="email" maxlength="254" required><button type="submit">Count me in</button></div>
+        <div class="signup-trap" aria-hidden="true"><label for="newsletter-website">Leave this empty</label><input id="newsletter-website" name="website" tabindex="-1" autocomplete="off"></div>
+        <label class="consent"><input type="checkbox" name="consent" required><span>Yes, send me Abhi's blog posts. I can unsubscribe any time.</span></label>
+        <p role="status" aria-live="polite"></p>
+      </form>
+      <noscript><p>JavaScript is needed for signup. Your email is never put in the page address.</p></noscript>
+      <p>I'll send a confirmation first. After that, just the posts. Unsubscribe whenever.</p>
+    </section>
     <div data-writing-feed data-view="archive" data-src="../data/writing.json" aria-busy="true">
       <p class="writing-message" data-writing-message role="status">Loading posts…</p>
       <ol class="writing-items writing-archive-list" data-writing-items aria-label="All posts, newest first" hidden></ol>
@@ -49,5 +67,6 @@
   </footer>
   <script src="../script.js"></script>
   <script type="module" src="../writing-feed.mjs"></script>
+  <script type="module" src="../newsletter.mjs"></script>
 </body>
 </html>

@@ -1,0 +1,40 @@
+begin;
+do $$
+declare r jsonb; a uuid:='00000000-0000-4000-8000-000000000099'; claim jsonb; leased uuid;
+begin
+  if has_function_privilege('anon','public.portfolio_newsletter(text,jsonb)','execute') or has_function_privilege('authenticated','public.portfolio_newsletter_worker(text,text,jsonb)','execute') then raise exception 'public RPC access'; end if;
+  if has_table_privilege('anon','portfolio_private.newsletter_subscribers','select') then raise exception 'public subscriber access'; end if;
+  r:=public.portfolio_newsletter('subscribe',jsonb_build_object('email','acceptance@example.invalid','id',a,'network','acceptance','confirm_token','c1','confirm_hash','ch1','unsubscribe_token','u1','unsubscribe_hash','uh1'));
+  if r->>'ok'<>'true' then raise exception 'signup'; end if;
+  if (select state from portfolio_private.newsletter_subscribers where id=a)<>'pending' then raise exception 'not pending'; end if;
+  r:=public.portfolio_newsletter('unsubscribe',jsonb_build_object('id',a,'hash','uh1'));
+  r:=public.portfolio_newsletter('subscribe',jsonb_build_object('email','acceptance@example.invalid','id',gen_random_uuid(),'network','acceptance','confirm_token','c2','confirm_hash','ch2','unsubscribe_token','u2','unsubscribe_hash','uh2'));
+  if (select state from portfolio_private.newsletter_subscribers where id=a)<>'pending' then raise exception 'rejoin failed'; end if;
+  r:=public.portfolio_newsletter('confirm',jsonb_build_object('id',a,'hash','ch1'));
+  if r->>'error'<>'invalid_link' then raise exception 'old confirmation accepted'; end if;
+  r:=public.portfolio_newsletter('confirm',jsonb_build_object('id',a,'hash','ch2'));
+  if (select state from portfolio_private.newsletter_subscribers where id=a)<>'active' then raise exception 'activation failed'; end if;
+  update portfolio_private.newsletter_config set worker_hash='acceptance',first_issue='2026-01-01';
+  r:=public.portfolio_newsletter_worker('wrong','status','{}');
+  if r->>'error'<>'unauthorized' then raise exception 'worker auth'; end if;
+  r:=public.portfolio_newsletter_worker('acceptance','issue',jsonb_build_object('id','acceptance-test','cutoff',now(),'subject','Test only','body','Synthetic issue'));
+  if (r->>'queued')::integer<1 then raise exception 'queue issue'; end if;
+  r:=public.portfolio_newsletter_worker('acceptance','issue',jsonb_build_object('id','acceptance-test','cutoff',now(),'subject','Test only','body','Synthetic issue'));
+  if r->>'queued'<>'0' then raise exception 'duplicate issue'; end if;
+  -- Restrict this test's outbox operations to its synthetic rows.
+  update portfolio_private.newsletter_mail set state='cancelled' where subscriber_id<>a and state='pending';
+  claim:=public.portfolio_newsletter_worker('acceptance','claim','{}');
+  if claim->'mail' is null then raise exception 'claim'; end if;
+  leased:=(claim->'mail'->>'id')::uuid;
+  r:=public.portfolio_newsletter_worker('acceptance','preflight',jsonb_build_object('id',leased));
+  if r->>'allowed'<>'true' then raise exception 'active issue unexpectedly blocked'; end if;
+  r:=public.portfolio_newsletter('unsubscribe',jsonb_build_object('id',a,'hash','uh2'));
+  if (select state from portfolio_private.newsletter_subscribers where id=a)<>'unsubscribed' then raise exception 'opt out'; end if;
+  r:=public.portfolio_newsletter_worker('acceptance','preflight',jsonb_build_object('id',leased));
+  if r->>'allowed'<>'false' then raise exception 'unsubscribe did not block leased issue'; end if;
+  update portfolio_private.newsletter_mail set leased_at=now()-interval '11 minutes' where id=leased;
+  r:=public.portfolio_newsletter_worker('acceptance','claim','{}');
+  if (select state from portfolio_private.newsletter_mail where id=leased)<>'uncertain' then raise exception 'stale send was retried'; end if;
+end; $$;
+select 'newsletter SQL acceptance passed; all test changes rolled back' as result;
+rollback;

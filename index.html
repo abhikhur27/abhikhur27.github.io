@@ -19,6 +19,7 @@
   <link rel="stylesheet" href="portfolio.css">
   <link rel="stylesheet" href="portfolio-extras.css">
   <link rel="stylesheet" href="writing-feed.css">
+  <link rel="stylesheet" href="newsletter.css">
   <link rel="stylesheet" href="portrait-easter-egg.css">
 </head>
 <body>
@@ -98,39 +99,6 @@
       </div>
 
       <div class="project-grid">
-        <article id="project-afterfact" class="project-card">
-          <header><h3>AfterFact</h3></header>
-          <p>Replays an operational decision using what was known at the time, then finds which late corrections changed the answer.</p>
-          <p class="stack">Python, SQLite, Exact Matching, Temporal Data</p>
-          <p class="deliverable">Follow a changed assignment back to the two facts that explain it.</p>
-          <div class="card-actions">
-            <a href="projects/afterfact/">Inspect the replay ↗</a>
-            <a href="https://github.com/abhikhur27/portfolio-utility-suite/tree/main/tools/afterfact" target="_blank" rel="noreferrer">Code</a>
-          </div>
-        </article>
-
-        <article id="project-stallwitness" class="project-card">
-          <header><h3>StallWitness</h3></header>
-          <p>Turns a long ready/valid waveform into a short failure trace. Checks stalled data and compares accepted transactions across RTL runs.</p>
-          <p class="stack">SystemVerilog, Python, Icarus Verilog</p>
-          <p class="deliverable">Inspect a real FIFO fault and the 32-case RTL evaluation.</p>
-          <div class="card-actions">
-            <a href="projects/stallwitness/">See the failure trace ↗</a>
-            <a href="https://github.com/abhikhur27/portfolio-utility-suite/tree/main/tools/stallwitness" target="_blank" rel="noreferrer">Code</a>
-          </div>
-        </article>
-
-        <article id="project-rulesplit" class="project-card">
-          <header><h3>RuleSplit</h3></header>
-          <p>Checks which packet rules can move to an offload path without changing their meaning. Produces a checked split or a packet that shows what breaks.</p>
-          <p class="stack">Python, C, Linux, PCAP</p>
-          <p class="deliverable">Read the 1,080-packet replay and inspect the selected prefix rows.</p>
-          <div class="card-actions">
-            <a href="projects/rulesplit/">Explore the checked split ↗</a>
-            <a href="https://github.com/abhikhur27/portfolio-utility-suite/tree/main/tools/rulesplit" target="_blank" rel="noreferrer">Code</a>
-          </div>
-        </article>
-
         <article id="project-rescuemesh" class="project-card">
           <header>
             <h3>RescueMEsh</h3>
@@ -210,6 +178,28 @@
             <a href="https://github.com/abhikhur27/portfolio-utility-suite" target="_blank" rel="noreferrer">Code</a>
             <a href="https://github.com/abhikhur27/portfolio-utility-suite#readme" target="_blank" rel="noreferrer">Docs</a>
           </div>
+          <ul class="utility-tools" aria-label="Inside Portfolio Utility Suite">
+            <li id="project-afterfact">
+              <h4>AfterFact</h4>
+              <p>What changed the assignment? Replay the old decision and trace it to the late facts that mattered.</p>
+              <div class="card-actions"><a href="projects/afterfact/">Follow the replay ↗</a><a href="https://github.com/abhikhur27/portfolio-utility-suite/tree/main/tools/afterfact">Python + SQLite source</a></div>
+            </li>
+            <li id="project-stallwitness">
+              <h4>StallWitness</h4>
+              <p>Find the few clock cycles where a hardware data channel loses its place, instead of digging through a whole waveform.</p>
+              <div class="card-actions"><a href="projects/stallwitness/">Find the FIFO bug ↗</a><a href="https://github.com/abhikhur27/portfolio-utility-suite/tree/main/tools/stallwitness">RTL + Python source</a></div>
+            </li>
+            <li id="project-rulesplit">
+              <h4>RuleSplit</h4>
+              <p>Move packet rules to an offload path without losing earlier exceptions. Get a checked split or a packet that breaks it.</p>
+              <div class="card-actions"><a href="projects/rulesplit/">Check the packet rules ↗</a><a href="https://github.com/abhikhur27/portfolio-utility-suite/tree/main/tools/rulesplit">Python + C source</a></div>
+            </li>
+            <li id="project-operations-starter">
+              <h4>Personal operations starter kit</h4>
+              <p>The queue, approval checks and action history behind my personal operations setup, rebuilt with sample data so you can run it yourself.</p>
+              <div class="card-actions"><a href="projects/personal-operations/#build-your-own">Build your own ↗</a><a href="https://github.com/abhikhur27/portfolio-utility-suite/tree/main/tools/personal-operations">Scripts and Markdown prompts</a></div>
+            </li>
+          </ul>
         </article>
 
         <article class="project-card">
@@ -417,6 +407,11 @@
         <ol class="writing-items writing-preview-row" data-writing-items aria-label="Latest posts" hidden></ol>
       </div>
       <noscript><p class="writing-message">Enable JavaScript to load the posts. <a href="https://www.linkedin.com/in/abhimanyu-khurana-64821b185/recent-activity/all/">Read them on LinkedIn.</a></p></noscript>
+      <div class="newsletter">
+        <h3>See you Monday?</h3>
+        <p>My new blog posts, in your inbox. Mondays at 8 AM Central.</p>
+        <a href="/blog/#newsletter">Sign up for the newsletter ↗</a>
+      </div>
     </section>
   </main>
 

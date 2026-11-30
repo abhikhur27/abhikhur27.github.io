@@ -26,6 +26,9 @@ move rule 2 first → trusted clients get dropped, too</pre>
       <a href="replay.html">Inspect the checked replay ↗</a>
       <a href="https://github.com/abhikhur27/portfolio-utility-suite/tree/main/tools/rulesplit">Code and setup ↗</a>
     </div>
+    <h2 class="index-label">The trap in moving the busiest rule</h2>
+    <p>Counting hits is easy. Knowing whether a rule is safe to move is the harder part. A later drop rule can look busy because trusted traffic already matched an earlier allow rule. Move only the drop rule and that exception disappears.</p>
+    <p>RuleSplit treats the table budget as part of the problem. It carves out earlier exceptions, chooses regions that fit, and checks the split independently. When a split is unsafe, the output is a specific packet you can replay, not a vague warning.</p>
     <h2 class="index-label">Keep the exception, move the rest</h2>
     <p>The compiler subtracts earlier matches from later rules, then breaks the remaining address and port ranges into aligned prefix rows. It counts those rows against the budget. Traffic outside the selected regions still uses the full original CPU policy.</p>
     <p>The verifier checks each row against the ordered policy using exact integer regions. If a decision differs, it returns a concrete source, destination, ports, and protocol that expose the mistake.</p>
@@ -37,7 +40,7 @@ python3 -m rulesplit examples/policy.json build/demo/traffic.pcap \
   --rows 8 --native-check --out build/plan.json</pre>
     <h2 class="index-label">A model, not a deployed DPU</h2>
     <p>The tool supports stateless IPv4 allow/drop policies and classic TCP/UDP captures. Fragmented packets, PCAP-NG, stateful rules, and unsupported traffic fail explicitly. Row selection is a greedy heuristic, not an optimal packing claim.</p>
-    <p class="muted">The C code runs on the host CPU. A real NIC or DPU needs its own backend and validation. No Cisco hardware or proprietary traffic is used.</p>
+    <p class="muted">The C code runs on the host CPU. A real NIC or DPU needs its own backend and validation. Packet-space subtraction and equivalence checking are established techniques; this project joins them to a bounded split and a reproducible Python/C packet replay.</p>
   </main>
 </body>
 </html>

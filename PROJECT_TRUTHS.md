@@ -33,6 +33,10 @@ These are the non-negotiable truths for this portfolio.
 
 ## Content truths
 
+- AfterFact, StallWitness and RuleSplit are tools inside Portfolio Utility Suite, not three headline projects. Keep them grouped under the suite with working case-study links. Each case study must explain its specific recurring problem, what existing approaches miss, actual sample input/output and limitations. Different names and the same page template are not evidence of novelty.
+- The personal operations public kit belongs in the suite too. Publish only reviewed reusable code, synthetic fixtures and Markdown build prompts, never a copy of the private Life Organizer repository or its credentials, records, messages, host paths or operational logs. Make live adapters versus safe local examples explicit.
+- Newsletter signup stays attached to the blog. Send published original blog posts only, Mondays at 08:00 America/Chicago. Require confirmed opt-in and working unsubscribe. Never add contacts automatically, publish subscriber data, invent posts or send an empty issue. The sender and recurring delivery run on ABHIONEMILLION through the existing orchestrator.
+
 - Do not publish templates, scaffolding, or "fill this in later" sections on `main`, except for the explicitly approved empty writing-feed state described above. Never use that exception to publish placeholder projects or fake articles.
 - Do not ship self-referential gimmicks like pinning my own projects unless there is a very strong reason.
 - If no real physical builds are published yet, say that directly instead of hosting a fake shelf.

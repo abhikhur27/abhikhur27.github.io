@@ -25,7 +25,10 @@ still busy    1       0      8  ← that value needed to stay put</pre>
       <a href="witness.html">Read an actual failure trace ↗</a>
       <a href="https://github.com/abhikhur27/portfolio-utility-suite/tree/main/tools/stallwitness">Code and setup ↗</a>
     </div>
-    <h2 class="index-label">What it catches</h2>
+    <h2 class="index-label">Why a shorter trace helps</h2>
+    <p>A waveform viewer shows every signal you ask for. If a FIFO loses one value after thousands of cycles, you still have to find the first broken handshake and work out whether the output is just late or actually wrong.</p>
+    <p>StallWitness does that first pass. It narrows the trace to the stalled value that changed, or the first accepted value that disagrees with the reference. Open the failure trace above: the surrounding clock edges stay attached, so you can go straight back to the waveform instead of trusting a pass/fail label.</p>
+    <h2 class="index-label">Reading the handshake</h2>
     <p>Valid means the producer has data. Ready means the receiver can take it. While the receiver is busy, the producer must hold valid and keep that data unchanged. The checker samples before the rising edge, so ordinary register updates after a transfer do not look like protocol failures.</p>
     <p>A second check compares the accepted data sequence with a reference run. Different latency is fine. Missing, repeated, reordered, or changed values are not.</p>
     <h2 class="index-label">Tested against actual RTL</h2>
@@ -36,7 +39,7 @@ python3 -m stallwitness build/evaluation/m1-seed1.vcd \
   --reference build/evaluation/m0-seed1.vcd --out build/witness</pre>
     <h2 class="index-label">What this does not prove</h2>
     <p>This is an offline diagnostic for one data channel, not a complete AXI checker or a proof that a circuit cannot deadlock. It uses simulated RTL. I have not claimed synthesis, timing closure, FPGA-board testing, or fabricated silicon.</p>
-    <p class="muted">Independent project. No Cisco hardware or proprietary traces are used.</p>
+    <p class="muted">Ready/valid assertions and scoreboards are not new. The focus here is combining edge-aware checks, latency-independent comparison and a small readable failure trace for saved waveforms. The FIFO and fault injections are included so the result can be reproduced.</p>
   </main>
 </body>
 </html>

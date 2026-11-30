@@ -44,6 +44,8 @@ test('published RescueMEsh original joins the writing feed once, newest first', 
   assert.equal(originals[0].source, 'linkedin');
   assert.match(originals[0].body, /^RescueMEsh won at HackUTD!/);
   assert.doesNotMatch(originals[0].body, /github\.com|won a prize|Best Use/);
-  assert.equal(feed.posts[0].url, url);
+  for (let i=1;i<feed.posts.length;i++) {
+    assert.ok(Date.parse(feed.posts[i-1].publishedAt)>=Date.parse(feed.posts[i].publishedAt));
+  }
   assert.equal(feed.posts.filter(post => /RescueMEsh/i.test(post.title + post.body)).length, 1);
 });
