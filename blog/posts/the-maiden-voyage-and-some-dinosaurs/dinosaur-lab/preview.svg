@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" viewBox="0 0 1200 720" role="img" aria-labelledby="t d">
+<title id="t">Gait Margin: change the anatomy, inspect the forces</title><desc id="d">A static dinosaur mechanics illustration linking to an interactive browser experiment. This is not live motion in an email.</desc>
+<rect width="1200" height="720" fill="#111110"/>
+<g fill="#a7a7a0" font-family="monospace" font-size="15"><text x="55" y="680">made by Abhi</text><text x="888" y="680" fill="#a0c79a">OPEN THE EXPERIMENT ↗</text></g>
+<text x="50" y="149" font-family="monospace" font-size="72" letter-spacing="-6" fill="#ecece6">Gait Margin</text>
+<path d="M55 233H1145M55 616H1145M55 561H1145" stroke="#343431"/>
+<g fill="none" stroke="#a7a7a0" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+<path d="M570 401C454 383 282 423 132 475C299 418 443 462 577 426M574 401C620 357 717 366 755 390M749 387L787 351L796 307L824 279L872 279"/>
+<path d="M595 386C630 399 634 447 609 456M616 377C652 397 653 449 631 456M638 374C671 392 680 448 654 455M661 376C695 393 699 448 676 452M684 380C713 395 720 444 699 449M708 385C733 402 740 440 720 445" stroke-width="2"/>
+<path d="M747 406L776 449L798 456"/>
+<path d="M576 416L652 472L603 550L632 550" stroke="#ecece6" stroke-width="9"/>
+<path d="M576 416L530 471L477 553L509 553" stroke="#65655f" stroke-width="8"/>
+<path d="M852 263L899 263L929 277L937 295L894 307L857 293Z" stroke="#ecece6"/>
+<circle cx="881" cy="279" r="6" stroke="#ecece6"/><circle cx="577" cy="416" r="11" stroke="#ecece6"/><circle cx="652" cy="472" r="7" stroke="#ecece6"/>
+</g>
+<g stroke="#a0c79a" fill="none" stroke-width="3"><path d="M617 551V456M609 469L617 456L625 469M491 553V504M483 517L491 504L499 517"/></g>
+<path d="M592 406L599 413L592 420L585 413Z" fill="#ecece6"/>
+<g fill="#a7a7a0" font-family="monospace" font-size="14"><text x="958" y="333">SKULL SCALE</text><text x="958" y="359">TORSO WIDTH</text><text x="958" y="385">LEG LENGTHS</text><text x="958" y="411">GROUND SOFTNESS</text><text x="958" y="437">MOTOR BUDGET</text></g>
+</svg>

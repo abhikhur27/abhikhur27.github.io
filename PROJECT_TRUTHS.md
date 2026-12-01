@@ -85,6 +85,9 @@ These are the non-negotiable truths for this portfolio.
 
 ## Automation truths
 
+- December 1 voice/design correction: skip decorative hero kickers, tags, experiment numbers and filler subtitles. If a useful label needs a separator, use a middle dot, not a slash. Plain functional headings are enough; do not reintroduce slogans like “Change the anatomy. Ask the ground to carry it.”
+- Avoid canned contrast copy such as “a small mechanical question, not a dinosaur resurrection” or “not X, but Y.” Explain what the project does directly. Put essential model assumptions in the methods rather than repeating disclaimers across the hero and readout.
+- When editing Abhi's writing, retain his distinctive phrasing, jokes, reductive explanations and terms such as “degenerate cases” and “educated gander.” Fix grammar and concrete factual errors without flattening the article into generic explanatory prose. Prefer short Wikipedia links for familiar concepts when he requests them.
 - Default to simplification, clarity, and honesty.
 - Before publishing, review changed visible copy and project listings against the latest approved plain, professional voice and the retirement rules. Check for em dashes, corporate wording, invented stories/results, and retired links or stand-ins. Do not restore rejected copy from old prompts or memory.
 - Preserve the owner-approved October 26 interactions and mixed Blog + LinkedIn feed. GitHub counts must be real public metadata, including honest zero counts. Contribution dates/counts must come from the public profile, never invented activity or private repository details. Keep failed loads honest and retain the last verified snapshots. Any scheduled snapshot refresh is a deterministic desktop-only command, not a model heartbeat or a laptop job.

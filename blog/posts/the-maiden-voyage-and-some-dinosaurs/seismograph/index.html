@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' wss://rtserve.earthscope.org; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Seismograph stream</title>
+  <link rel="stylesheet" href="widget.css">
+  <script type="module" src="app.mjs"></script>
+</head>
+<body>
+<main id="widget" aria-labelledby="heading">
+  <header><h1 id="heading">Seismograph stream</h1></header>
+  <div class="controls">
+    <button id="start" type="button" disabled>Start live view</button>
+    <button id="pause" type="button" disabled>Pause</button>
+    <button id="stop" type="button" disabled>Stop</button>
+    <button id="locate" type="button" disabled>Find a nearby station</button>
+  </div>
+  <p id="state" class="status" role="status" aria-live="polite">Loading the bundled station catalog. No stream or location request has started.</p>
+  <div class="chart-wrap"><svg id="chart" viewBox="0 0 720 278" role="img" aria-labelledby="chart-title chart-description"><title id="chart-title">No waveform loaded</title><desc id="chart-description">Choose Start live view to connect to a real station. No synthetic fallback is used.</desc><text x="360" y="125" text-anchor="middle" fill="#a7a7a0">Ready when you are.</text></svg></div>
+  <div class="station-block"><label for="station">Public station</label><select id="station" disabled aria-describedby="station-note"></select><p id="station-note">Bay Area starting point: the closest station in this catalog may be far away.</p><p id="station-meta" class="meta"></p><p id="time-meta" class="meta">No samples received · units: uncalibrated instrument counts</p><p id="selection-note" class="meta"></p></div>
+  <p class="source"><a href="https://docs.earthscope.org/service/seedlink" target="_blank" rel="noopener noreferrer">EarthScope SeedLink</a><span aria-hidden="true"> · </span><a id="map" href="https://www.openstreetmap.org/" target="_blank" rel="noopener noreferrer">Station map</a></p>
+  <details><summary>Location, data &amp; limitations</summary><p>“Find a nearby station” asks your browser for location only when you click it. Our code immediately rounds the coordinates to roughly 10 km, ranks the bundled public catalog locally, and discards the coordinates. No location is saved or sent to EarthScope. Your browser’s own location service has its own privacy behavior.</p><p>EarthScope receives your IP address and the selected station code; that station can imply a broad region. There are no analytics, cookies, local storage, external fonts or embedded maps here.</p><p id="catalog-note"></p><p>A nearby search tries at most three stations, closest first. A station is considered available only after an actual recent waveform packet arrives. It may still be hundreds of kilometres away; this is not a measurement at your location.</p><p>Raw digital sensor counts are not calibrated displacement, velocity, magnitude or an earthquake alert. The vertical axis auto-fits and its numeric range is always shown; no demeaning, filtering or cosmetic waveform is applied. Blank areas are missing data. Provider latency and continuity are not guaranteed.</p><p>One secure connection runs only after Start or an explicit nearby search. Pause, Stop, a hidden tab, an offscreen widget, or a page exit closes it. Start is required to reconnect. An idle connection fails after 25 seconds without fresh data; there is no automatic retry loop. No archive polling is used.</p></details>
+  <noscript><p>This live view needs JavaScript. <a href="snapshot.svg">See the dated static snapshot.</a></p></noscript>
+</main>
+</body>
+</html>

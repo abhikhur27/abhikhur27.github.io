@@ -165,3 +165,12 @@ test('homepage and full archive use the shared feed and keep source previews acc
   assert.match(css, /-webkit-line-clamp: 4/);
   assert.doesNotMatch(css, /box-shadow:|transform:|animation:|transition:/);
 });
+test('a reviewed rich article legacy URL navigates to its static public page',async()=>{
+  const {root}=fakeRoot('archive');let destination;
+  const id='the-maiden-voyage-and-some-dinosaurs';
+  const result=await loadWritingFeed(root,{search:`?post=${id}`,
+    fetch:async()=>({ok:true,json:async()=>feed([post(id,'blog','2026-12-01')])}),
+    navigate:url=>{destination=url;}});
+  assert.equal(destination,`/blog/posts/${id}/`);
+  assert.equal(result.route,'rich-post');
+});

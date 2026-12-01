@@ -1,3 +1,4 @@
+import {RICH_POSTS} from './rich-posts.mjs';
 const SOURCES = Object.freeze({ linkedin: 'LinkedIn', blog: 'Blog' });
 const POST_LIMIT = 5000;
 const shortDate = new Intl.DateTimeFormat('en-US', {
@@ -102,7 +103,7 @@ function postMeta(document, post) {
 
 function postLink(document, post, label) {
   const link = textElement(document, 'a', '', label);
-  link.href = post.url;
+  link.href = post.source==='blog'?(RICH_POSTS[post.id]??post.url):post.url;
   if (post.source === 'linkedin') {
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
@@ -193,7 +194,13 @@ export async function loadWritingFeed(root, options = {}) {
       cache: 'no-cache', credentials: 'omit', headers: { Accept: 'application/json' },
     });
     if (!response.ok) throw new Error('Writing request failed');
-    return renderWritingFeed(root, await response.json(), options);
+    const input=await response.json();
+    const route=resolveWritingRoute(normalizeWriting(input).posts,options.search??'');
+    if(root.dataset.view==='archive'&&route.type==='post'&&RICH_POSTS[route.post.id]) {
+      (options.navigate??(url=>globalThis.location.replace(url)))(RICH_POSTS[route.post.id]);
+      return {count:1,route:'rich-post'};
+    }
+    return renderWritingFeed(root, input, options);
   } catch {
     showMessage(root, "Couldn't load the posts. Try refreshing, or read them on LinkedIn.");
     root.setAttribute('aria-busy', 'false');

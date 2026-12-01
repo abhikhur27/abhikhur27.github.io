@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark"><meta name="description" content="An educational dinosaur mechanics experiment: change anatomy, solve forces, inspect the limits.">
+  <title>Gait Margin</title><link rel="icon" href="preview.svg" type="image/svg+xml"><link rel="stylesheet" href="web/style.css?v=collapse-20261201">
+</head>
+<body>
+<main>
+  <header><h1>Gait Margin</h1></header>
+  <div class="experiment">
+    <section class="stage" aria-labelledby="stage-title">
+      <div class="stage-head"><h2 id="stage-title">Simulation</h2><span id="clock" aria-hidden="true">0.00 s</span></div>
+      <canvas id="world" width="960" height="470" role="img" aria-label="Side view of the model, centre of mass, planted feet, and solved ground reaction force arrows. Text results follow the controls."></canvas>
+      <div class="legend"><span><b class="dot"></b> centre of mass</span><span class="green">↑ ground reaction</span><span>leg load: <span class="green">low</span> · <span class="near-limit">near limit</span> · <span class="over-limit">over limit</span></span></div>
+      <div class="playback"><button id="play" type="button">Play solved motion</button><button id="collapse" type="button">Try a collapse</button><button id="reset" type="button">Reset anatomy</button><span id="motion-note"></span></div>
+      <div class="trace-head"><h3>Foot load over time</h3><span>body weights</span></div>
+      <svg id="force-chart" viewBox="0 0 900 140" role="img" aria-label="Foot-load trace for this run"></svg>
+    </section>
+    <form id="controls" aria-label="Model parameters">
+      <h2>Parameters</h2>
+      <label for="skull">Skull scale <output id="skull-value">1.00×</output></label><input id="skull" name="skull" type="range" min="0.6" max="1.5" step="0.05" value="1">
+      <label for="ribs">Torso width <output id="ribs-value">1.00×</output></label><input id="ribs" name="ribs" type="range" min="0.6" max="1.5" step="0.05" value="1">
+      <label for="femur">Femur length <output id="femur-value">1.00×</output></label><input id="femur" name="femur" type="range" min="0.6" max="1.5" step="0.05" value="1">
+      <label for="distal">Distal leg length <output id="distal-value">1.00×</output></label><input id="distal" name="distal" type="range" min="0.6" max="1.5" step="0.05" value="1">
+      <label for="softness">Ground softness <output id="softness-value">firm</output></label><input id="softness" name="softness" type="range" min="0" max="1" step="0.05" value="0">
+      <label for="budget">Motor budget <output id="budget-value">1.00×</output></label><input id="budget" name="budget" type="range" min="0.05" max="1.5" step="0.05" value="1">
+      <label for="speed">Target speed <output id="speed-value">0.80 m/s</output></label><input id="speed" name="speed" type="range" min="0" max="2" step="0.1" value="0.8">
+    </form>
+  </div>
+  <section class="results" aria-labelledby="results-title"><div class="result-top"><h2 id="results-title">What the solver found</h2><button id="download" type="button">Download this run ↓</button></div>
+    <p id="status" role="status" aria-live="polite"></p><dl id="metrics"></dl><p id="interpretation" class="small"></p>
+  </section>
+  <details><summary>What is real, and what is chosen?</summary><div class="methods">
+    <p><strong>Published:</strong> Otero et al. (2019) reconstructed <i>Mussaurus patagonicus</i>. Their adult convex-hull mass estimate is 1,257 kg; the femur length is 0.726 m. The openly licensed PLY hulls provide our baseline shape, volume fractions and relative mass centres. Those are reconstructions, not live-animal measurements.</p>
+    <p><strong>Browser model:</strong> Newton's second law integrates one body mass supported by two spring-damper legs. A bounded velocity controller places feet; friction limits horizontal force. Series ground compliance changes the solved support force. Joint-torque demand is a massless-link Jacobian estimate. The drawing's knee positions come from two-link geometry, not prescribed animation.</p>
+    <p><strong>Chosen assumptions:</strong> motor torque 8,878 N m per joint at 1×; force comparison 2.5 baseline body weights per foot; friction coefficient 0.8; 0.85 s step cycle. These are educational budgets, not fossil muscle estimates or bone failure thresholds. Width changes a torso + tail proxy because that is how the open hull is grouped.</p>
+    <p><strong>Failure playback:</strong> the legs are colored by recorded torque demand relative to their motor budget. After the solver detects loss of support, a short illustrative slump folds the neck and lowers the body. This ending is presentation, not an additional biomechanical simulation; exported solver data is unchanged.</p>
+    <p><strong>Not established:</strong> exact gait, top speed, evolutionary fitness, muscle capacity, bone breakage, sediment behavior, or whether a real dinosaur could walk. Loss of support is a result for this model and controller only. The browser does not run MuJoCo, and its numbers are not interchangeable with the Python model.</p>
+    <p>Source: <a href="https://doi.org/10.1038/s41598-019-44037-1" target="_blank" rel="noopener">Otero et al., Scientific Reports (2019)</a> · <a href="https://doi.org/10.6084/m9.figshare.7963478.v1" target="_blank" rel="noopener">Open model data, CC BY 4.0</a>.</p>
+  </div></details>
+  <section class="deeper"><h2>Python model</h2><p>Four joint motors, rigid-body inertia from the open hulls, and contact forces from MuJoCo. Run the same controller across different proportions and ground softness, then compare a torso-level guide with a free-pitch run.</p><p><a id="repository-link" href="https://github.com/abhikhur27/gait-margin">Read the experiment ↗</a> <a id="source-link" href="gait-margin-source.zip">Download source + data ↓</a></p><p class="small">Includes the source data, checksums, tests, the baseline failure, and 19-run sensitivity results.</p></section>
+  <footer>Gait Margin · made by Abhi</footer>
+  <noscript><p>This experiment needs JavaScript. <a href="preview.svg">View the static experiment illustration</a> or <a href="README.md">read the model and verified Python results</a>.</p></noscript>
+</main><script type="module" src="web/app.mjs?v=collapse-20261201"></script>
+</body></html>
