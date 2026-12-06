@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "login": "abhikhur27",
-  "updatedAt": "2026-12-05T13:15:06.550Z",
+  "updatedAt": "2026-12-06T13:15:08.424Z",
   "repositories": {
     "abhikhur27/algorithm-visualizer": {
       "stars": 0,
@@ -65,37 +65,9 @@
     }
   },
   "contributions": {
-    "from": "2025-11-30",
-    "to": "2026-12-05",
+    "from": "2025-12-07",
+    "to": "2026-12-06",
     "days": [
-      {
-        "date": "2025-11-30",
-        "count": 0
-      },
-      {
-        "date": "2025-12-01",
-        "count": 0
-      },
-      {
-        "date": "2025-12-02",
-        "count": 0
-      },
-      {
-        "date": "2025-12-03",
-        "count": 0
-      },
-      {
-        "date": "2025-12-04",
-        "count": 0
-      },
-      {
-        "date": "2025-12-05",
-        "count": 0
-      },
-      {
-        "date": "2025-12-06",
-        "count": 0
-      },
       {
         "date": "2025-12-07",
         "count": 0
@@ -1550,6 +1522,10 @@
       },
       {
         "date": "2026-12-05",
+        "count": 0
+      },
+      {
+        "date": "2026-12-06",
         "count": 0
       }
     ],
