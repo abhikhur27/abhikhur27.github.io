@@ -73,7 +73,7 @@ export function createPublicHandler({serverKey,rpc,clock=Date.now,verificationWe
           data=await rpc('portfolio_mp_snapshot',{p_week:week});
         }
         const pixels=Array(1024).fill(0);for(const c of data.cells)pixels[c.y*32+c.x]=c.color;
-        return json(200,{board:{week,width:32,height:32,palette:['#ecece6','#111110'],pixels,eventCount:data.eventCount,revision:data.revision,frozen:data.closed,endsAt:data.endsAt,archiveReady:data.archiveReady,staged:false},discussion:{comments:data.comments,reactions:{love:0,insight:0,curious:0,...data.reactions},moderation:'pending_by_default'}});
+        return json(200,{board:{week,width:32,height:32,palette:['#ecece6','#111110'],pixels,eventCount:data.eventCount,revision:data.revision,frozen:data.closed,endsAt:data.endsAt,archiveReady:data.archiveReady,staged:false},discussion:{comments:data.comments,reactions:{love:0,insight:0,curious:0,...data.reactions},moderation:'automatic_with_review'}});
       }
       if(req.method==='GET'&&route==='/archive.gif'){
         const data=await rpc('portfolio_mp_archive',{p_week:week});if(!data)return json(404,{error:'archive_not_ready'});

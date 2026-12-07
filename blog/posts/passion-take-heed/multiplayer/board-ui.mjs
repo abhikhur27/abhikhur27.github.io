@@ -39,7 +39,7 @@ function select(x,y){selected={x:Math.max(0,Math.min(31,x)),y:Math.max(0,Math.mi
 async function refresh(){
   try{const [next,who]=await Promise.all([get('state'),get('session')]);state=next;session=who;renderBoard();$('#quota').textContent=`${who.rate.remaining} ${who.rate.remaining===1?'pixel':'pixels'} left`;
     for(const [name,count] of Object.entries(state.discussion.reactions))$('#count-'+name).textContent=String(count);
-    if(pendingCommentId&&state.discussion.comments.some(c=>c.id===pendingCommentId)){say(localMode?'Your comment is approved and visible in this local preview.':'Your comment is approved and visible.','#comment-status');pendingCommentId=null;}
+    if(pendingCommentId&&state.discussion.comments.some(c=>c.id===pendingCommentId)){say(localMode?'Your comment is visible in this preview.':'Your comment is live.','#comment-status');pendingCommentId=null;}
     const signature=JSON.stringify(state.discussion.comments);
     if(signature!==lastCommentIds){lastCommentIds=signature;const root=$('#comments');root.replaceChildren();
       if(!state.discussion.comments.length){const p=document.createElement('p');p.className='empty';p.textContent='No approved comments yet. Leave the first thoughtful note.';root.append(p);}
@@ -66,7 +66,7 @@ for(const button of document.querySelectorAll('[data-reaction]'))button.addEvent
 });
 $('#comment-form').addEventListener('submit',async event=>{
   event.preventDefault();const form=event.currentTarget,button=form.querySelector('button');button.disabled=true;
-  try{const saved=await post('comments',{requestId:id(),name:form.elements.name.value,body:form.elements.body.value});pendingCommentId=saved.commentId;say('Saved for approval. It is not public yet.','#comment-status');form.reset();}catch(error){say(error.message,'#comment-status');}finally{button.disabled=false;}
+  try{const saved=await post('comments',{requestId:id(),name:form.elements.name.value,body:form.elements.body.value});const approved=saved.moderation==='approved';pendingCommentId=approved?null:saved.commentId;say(approved?(localMode?'Your comment is visible in this preview.':'Your comment is live.'):'Saved for review. It is not public yet.','#comment-status');form.reset();await refresh();}catch(error){say(error.message,'#comment-status');}finally{button.disabled=false;}
 });
 $('#play').addEventListener('click',()=>{playing=!playing;$('#archive').hidden=!playing;canvas.hidden=playing;if(playing)$('#archive').src=api('archive.gif');else $('#archive').removeAttribute('src');$('#play').textContent=playing?'Show the still canvas':'Play the finished week';});
 await refresh();setInterval(()=>{if(!document.hidden&&!busy)refresh();},3000);
