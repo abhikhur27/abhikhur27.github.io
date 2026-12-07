@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pixelboard · December 7</title><link rel="stylesheet" href="board.css"><script type="module" src="board-ui.mjs"></script></head>
+<body><main>
+  <header class="mast"><span>December 7, 2026</span><span class="stage" id="environment-label" hidden></span></header>
+  <section class="canvas-section" aria-labelledby="canvas-title">
+    <div class="intro"><h1 id="canvas-title">Pixelboard</h1></div>
+    <div class="workspace">
+      <figure class="board-wrap"><canvas id="board" width="512" height="512" tabindex="0" role="img" aria-label="Shared 32 by 32 pixel canvas. Arrow keys select a cell; Space paints. Coordinate controls below provide an alternative." aria-describedby="canvas-help"></canvas><img id="archive" hidden alt="The completed week's pixel history, played once"><figcaption><span id="week-state">Connecting…</span><span id="marks">0 accepted pixels</span></figcaption></figure>
+      <aside class="tools" aria-label="Painting controls">
+        <p class="tool-title">Paint a pixel</p><fieldset class="palette"><legend>Choose a color</legend><label><input type="radio" name="color" value="1" checked><span class="swatch ink" aria-hidden="true"></span>Ink</label><label><input type="radio" name="color" value="0"><span class="swatch cream" aria-hidden="true"></span>Cream</label></fieldset>
+        <div class="coordinates"><label>Column <input id="x" type="number" min="1" max="32" value="16" inputmode="numeric"></label><label>Row <input id="y" type="number" min="1" max="32" value="16" inputmode="numeric"></label></div>
+        <div class="arrows" aria-label="Move selected cell"><button type="button" data-move="0,-1" aria-label="Move up">↑</button><button type="button" data-move="-1,0" aria-label="Move left">←</button><button type="button" data-move="0,1" aria-label="Move down">↓</button><button type="button" data-move="1,0" aria-label="Move right">→</button></div>
+        <button class="paint" id="paint" type="button" disabled>Paint this pixel</button><p id="quota" class="quota">10 pixels left</p><p id="status" role="status" aria-live="polite">Select a cell on the canvas or use the controls.</p>
+        <button id="play" type="button" hidden>Play the finished week</button>
+        <p class="fineprint">The canvas closes Monday, December 14, at 12:00 AM Central. Its real history becomes a permanent GIF. No new pixels after the deadline.</p>
+      </aside>
+    </div>
+    <p id="canvas-help" class="methods">Click or tap to select; use <kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> to move. Press Space or “Paint this pixel” to commit. Ten pixels per rolling minute per network address <em>and</em> browser token. People sharing Wi-Fi share the network allowance.</p>
+    <details><summary>How the shared canvas works</summary><p>Each accepted pixel is saved in order. A database transaction checks both quotas and saves the pixel as one operation. Retrying the same request doesn't spend another pixel.</p><p>The server uses a keyed network pseudonym, never a raw IP in the application database. Your browser gets a random signed token. Neither is a physical-device identity; we don't read MAC addresses or fingerprint hardware.</p><p>The week's archive is generated from accepted history on the first read after it closes. Comments wait for approval and remain with this issue after the canvas closes.</p></details>
+  </section>
+  <section class="discussion" aria-labelledby="discussion-title"><div class="discussion-head"><h2 id="discussion-title">Comments & reactions</h2></div>
+    <div class="reactions" aria-label="React to this issue"><button type="button" data-reaction="love">Loved it <span id="count-love">0</span></button><button type="button" data-reaction="insight">Made me think <span id="count-insight">0</span></button><button type="button" data-reaction="curious">Tell me more <span id="count-curious">0</span></button></div>
+    <p id="reaction-status" class="fineprint" role="status" aria-live="polite"></p>
+    <form id="comment-form"><label>Your name (optional) <input name="name" maxlength="40" autocomplete="nickname" placeholder="Anonymous"></label><label>Your comment <textarea name="body" required maxlength="1000" rows="4" placeholder="A thought, a criticism, a question…"></textarea></label><div class="comment-bottom"><span class="fineprint">Plain text only. New comments wait for approval.<br>No email address or account required.</span><button type="submit">Send for approval</button></div></form>
+    <p id="comment-status" role="status" aria-live="polite"></p><div id="comments"><p class="empty">No approved comments yet. Leave the first thoughtful note.</p></div>
+  </section>
+  <footer id="environment-note" hidden></footer>
+</main></body></html>

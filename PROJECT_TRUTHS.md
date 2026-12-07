@@ -2,6 +2,12 @@
 
 These are the non-negotiable truths for this portfolio.
 
+## Newsletter and shared features
+
+- Preserve the author's original paragraph transitions and sign-off placement. Use existing memes when requested, not a generated diagram standing in for a meme.
+- Keep devlogs conversational and grounded in what was actually built. Explain the point of implementation details without turning the article into a test report. Avoid canned contrast sentences, decorative subtitles, hero kickers and slash-separated display labels.
+- The shared drawing board uses the word pixels throughout its interface. Keep the heading and useful controls; do not add taglines or redundant helper slogans. Public interactive features must work on the published site before announcing them as live.
+
 ## Homepage truths
 
 - Use `https://abhikhur.com` as the canonical portfolio URL in metadata, resumes, and future public references. The GitHub Pages hostname is only a redirect alias; actual GitHub repository URLs remain unchanged.
