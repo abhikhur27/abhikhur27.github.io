@@ -1,3 +1,4 @@
+import {readCoordinates,bindCoordinates} from './coordinates.mjs';
 const $=s=>document.querySelector(s),canvas=$('#board'),ctx=canvas.getContext('2d');
 const localMode=['localhost','127.0.0.1'].includes(location.hostname);
 const apiBase=localMode?'/api/multiplayer':(await import('./public-config.mjs')).pixelboardConfig.endpoint;
@@ -32,7 +33,7 @@ function renderBoard(){
   $('#paint').disabled=busy||b.frozen||!session||session.rate.remaining===0;
   $('#play').hidden=!b.archiveReady;
   canvas.setAttribute('aria-label',`Shared 32 by 32 pixel canvas. ${b.eventCount} accepted pixels. Selected column ${selected.x+1}, row ${selected.y+1}. ${b.frozen?'Week closed.':'Arrow keys move; Space paints.'}`);
-  $('#x').value=selected.x+1;$('#y').value=selected.y+1;
+  if(document.activeElement!==$('#x')&&document.activeElement!==$('#y')){$('#x').value=selected.x+1;$('#y').value=selected.y+1;}
 }
 function select(x,y){selected={x:Math.max(0,Math.min(31,x)),y:Math.max(0,Math.min(31,y))};renderBoard();}
 async function refresh(){
@@ -48,6 +49,9 @@ async function refresh(){
 }
 async function paint(){
   if(busy||!state||state.board.frozen||!session)return;
+  const cell=readCoordinates($('#x').value,$('#y').value);
+  if(!cell){say('Choose a whole-number column and row from 1 to 32.');return;}
+  selected=cell;
   busy=true;renderBoard();const payload={requestId:id(),...selected,color:Number($('input[name=color]:checked').value)};
   try{await post('pixels',payload);say(`Saved column ${selected.x+1}, row ${selected.y+1}.`);await refresh();}
   catch(error){say(error.message);}finally{busy=false;renderBoard();}
@@ -55,7 +59,7 @@ async function paint(){
 canvas.addEventListener('click',event=>{const r=canvas.getBoundingClientRect();select(Math.floor((event.clientX-r.left)/r.width*32),Math.floor((event.clientY-r.top)/r.height*32));});
 canvas.addEventListener('keydown',event=>{const moves={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]};if(moves[event.key]){event.preventDefault();const [dx,dy]=moves[event.key];select(selected.x+dx,selected.y+dy);}else if(event.key===' '||event.key==='Enter'){event.preventDefault();paint();}});
 for(const button of document.querySelectorAll('[data-move]'))button.addEventListener('click',()=>{const [dx,dy]=button.dataset.move.split(',').map(Number);select(selected.x+dx,selected.y+dy);});
-for(const name of ['x','y'])$('#'+name).addEventListener('change',()=>select(Number($('#x').value)-1,Number($('#y').value)-1));
+bindCoordinates($('#x'),$('#y'),select);
 $('#paint').addEventListener('click',paint);
 for(const button of document.querySelectorAll('[data-reaction]'))button.addEventListener('click',async()=>{
   if(!session)return;try{await post('reactions',{requestId:id(),reaction:button.dataset.reaction});for(const b of document.querySelectorAll('[data-reaction]'))b.setAttribute('aria-pressed',String(b===button));say(localMode?'Reaction saved in this local preview.':'Reaction saved.','#reaction-status');await refresh();}catch(error){say(error.message,'#reaction-status');}
