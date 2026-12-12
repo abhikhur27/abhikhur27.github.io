@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Duck · Abhi Khurana</title>
+<meta name="description" content="A little ASCII pond. Toss the duck, skip a stone, or listen to the rain.">
+<link rel="canonical" href="https://abhikhur.com/duck/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Duck · Abhi Khurana">
+<meta property="og:description" content="A little ASCII pond. Toss the duck, skip a stone, or listen to the rain.">
+<meta property="og:url" content="https://abhikhur.com/duck/">
+<meta property="og:image" content="https://abhikhur.com/duck/pond-card.png">
+<meta property="og:image:alt" content="A green-headed ASCII mallard and a little frog at the edge of the pond.">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000;color:#c0c5b2;color-scheme:dark}
+canvas{display:block;width:100vw;height:100vh;height:100dvh;touch-action:none;user-select:none;-webkit-user-select:none;outline:none}
+.sr{position:absolute;top:0;left:0;margin:0;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+</style>
+</head>
+<body>
+<canvas tabindex="0" aria-label="Interactive ASCII duck pond" aria-describedby="instructions audio-controls">An interactive ASCII duck pond. JavaScript and Canvas are required.</canvas>
+<p id="instructions" class="sr">Press any key to start. Tap the duck to quack, or drag and toss it. Tap the frog to make it croak and hop, or drag it to another perch. Tap shore for food, tap water for a ripple, or flick across water to skip a stone. F feeds, space quacks, C croaks, R toggles rain, P skips a stone and S cycles normal, fast and paused sky. Right drag, two fingers or arrows orbit; scroll or pinch to zoom. H shows the controls.</p>
+<p class="sr" id="audio-controls">Sound starts when you enter. M toggles sound; B toggles music. V switches between high and classic detail.</p>
+<p id="announce" class="sr" role="status" aria-live="polite"></p>
+<noscript>Enable JavaScript to visit the pond.</noscript>
+<script type="module" src="./main.js"></script>
+</body></html>
