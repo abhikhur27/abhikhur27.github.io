@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="720" viewBox="0 0 720 360" role="img" aria-labelledby="t d">
+<title id="t">A damped spring keeps the duck afloat</title><desc id="d">When the body is below its rest height the spring pulls it up. Damping opposes its velocity so it settles instead of bobbing forever.</desc>
+<rect width="720" height="360" fill="#171716"/>
+<defs><marker id="a" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="m0 0 7 3.5L0 7" fill="#a0c79a"/></marker></defs>
+<path d="M40 153Q70 145 100 153T160 153T220 153T280 153T340 153T400 153T460 153T520 153T580 153T640 153T680 153" stroke="#899eab" fill="none"/>
+<path d="M40 110H680" stroke="#66665d" stroke-dasharray="5 6"/>
+<g fill="#a7a7a0" font-family="sans-serif" font-size="14"><text x="43" y="100">floating height y₀</text><text x="49" y="179">water</text></g>
+<ellipse cx="271" cy="182" rx="55" ry="31" fill="#dfc58b"/><circle cx="308" cy="148" r="23" fill="#dfc58b"/><path d="m328 145 20 8-20 7" fill="#cb956b"/><circle cx="315" cy="143" r="3" fill="#111110"/>
+<path d="M258 184V70" stroke="#a0c79a" stroke-width="2.5" marker-end="url(#a)"/>
+<text x="171" y="51" font-family="sans-serif" font-size="14" fill="#a0c79a">spring pulls up</text>
+<path d="M285 211V267" stroke="#a7a7a0" stroke-width="2"/>
+<path d="m280 261 5 9 5-9" fill="none" stroke="#a7a7a0" stroke-width="2"/>
+<text x="307" y="254" font-family="sans-serif" font-size="14" fill="#a7a7a0">moving down</text>
+<g font-family="monospace" font-size="17" fill="#ecece6"><text x="432" y="214">−k(y − y₀)</text><text x="432" y="251">−c·v</text></g>
+<g font-family="sans-serif" font-size="13" fill="#a7a7a0"><text x="433" y="194">spring acceleration</text><text x="433" y="282">damping opposes motion</text><text x="42" y="329">Below the rest height: y − y₀ is negative, so the spring pushes upward.</text></g>
+</svg>

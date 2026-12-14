@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="720" viewBox="0 0 720 360" role="img" aria-labelledby="t d">
+<title id="t">Two ways to picture a Dyson sphere</title><desc id="d">A continuous shell around a star contrasts with separate collectors spread through orbital paths. The construction is schematic, not to scale.</desc>
+<rect width="720" height="360" fill="#171716"/>
+<g font-family="monospace" fill="#ecece6" font-size="15"><text x="32" y="37">Dyson sphere</text><text x="386" y="37">Dyson swarm</text></g>
+<path d="M360 22V330" stroke="#343431"/>
+<circle cx="178" cy="182" r="110" fill="none" stroke="#a0c79a" stroke-width="12"/>
+<g fill="#dfc58b"><circle cx="178" cy="182" r="29"/><circle cx="541" cy="182" r="29"/></g>
+<g fill="none" stroke="#66665d"><ellipse cx="541" cy="182" rx="112" ry="51" transform="rotate(25 541 182)"/><ellipse cx="541" cy="182" rx="112" ry="51" transform="rotate(-37 541 182)"/><ellipse cx="541" cy="182" rx="112" ry="51" transform="rotate(86 541 182)"/></g>
+<g fill="#a0c79a" stroke="#111110" stroke-width="2"><path d="M436 117h21v10h-21zM510 84h21v10h-21zM615 181h21v10h-21zM550 271h21v10h-21zM439 210h21v10h-21zM593 122h21v10h-21zM519 225h21v10h-21zM474 256h21v10h-21zM569 162h21v10h-21z"/></g>
+</svg>

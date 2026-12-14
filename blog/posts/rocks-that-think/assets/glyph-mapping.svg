@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="720" viewBox="0 0 720 360" role="img" aria-labelledby="t d">
+<title id="t">Turning a surface into a text character</title><desc id="d">A ray from the camera crosses a cell, finds a surface and its normal, and uses lighting to choose a glyph from sparse to dense.</desc>
+<rect width="720" height="360" fill="#171716"/>
+<defs><marker id="a" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="m0 0 7 3.5L0 7" fill="#a0c79a"/></marker></defs>
+<g font-family="monospace" font-size="14" fill="#ecece6"><text x="28" y="38">camera</text><text x="180" y="38">text cell</text><text x="377" y="38">surface</text><text x="579" y="38">light</text></g>
+<path d="m42 119 22 13v38l-22 13v-64m22 18h26v29H64" fill="none" stroke="#a7a7a0" stroke-width="2"/>
+<g fill="none" stroke="#454542"><path d="M192 65v147m24-147v147m24-147v147M174 87h86m-86 26h86m-86 26h86m-86 26h86m-86 26h86"/></g>
+<path d="M192 113h24v26h-24z" fill="#a0c79a" opacity=".35"/>
+<path d="M90 151 412 104" stroke="#a0c79a" stroke-width="2" marker-end="url(#a)"/>
+<path d="M373 220Q372 118 412 104Q460 69 516 115Q542 137 548 192" fill="none" stroke="#ecece6" stroke-width="3"/>
+<circle cx="412" cy="104" r="5" fill="#dfc58b"/>
+<path d="m412 104-20-47" stroke="#a0c79a" stroke-width="2" marker-end="url(#a)"/>
+<text x="313" y="74" font-family="sans-serif" font-size="13" fill="#a7a7a0">normal</text>
+<circle cx="608" cy="100" r="20" fill="none" stroke="#dfc58b" stroke-width="2"/>
+<path d="m585 101-142 3" stroke="#dfc58b" stroke-width="1.5" stroke-dasharray="5 5"/>
+<path d="M28 248H688" stroke="#343431"/>
+<g font-family="monospace" fill="#ecece6"><text x="32" y="282" font-size="14">less light</text><text x="567" y="282" font-size="14">more light</text><text x="183" y="286" font-size="23" letter-spacing="7">.,:;i1tfLCG08#@</text></g>
+<path d="M182 309H543" stroke="#a0c79a" marker-end="url(#a)"/>
+<text x="236" y="340" font-family="sans-serif" fill="#a7a7a0" font-size="14">brightness chooses the character</text>
+</svg>
