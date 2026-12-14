@@ -4,6 +4,9 @@ These are the non-negotiable truths for this portfolio.
 
 ## Newsletter and shared features
 
+- Opinion pieces should keep Abhi's assertive first-person beliefs and distinctive transitions. Do not surround every opinion with caveats about what he can prove or defend. Keep concrete facts and source status accurate, including the difference between an announced result and independently checked work, without turning the essay into a disclaimer sheet.
+- Newsletter discussions use shared threaded replies with per-comment links, draft recovery, reply/cancel controls, thread sorting/collapse, accessible mobile controls and duplicate-safe posting. Preserve existing discussion history, automatic review and the frozen pixelboard; never fabricate engagement or describe an unfinished interaction as live.
+
 - Preserve the author's original paragraph transitions and sign-off placement. Use existing memes when requested, not a generated diagram standing in for a meme.
 - Keep devlogs conversational and grounded in what was actually built. Explain the point of implementation details without turning the article into a test report. Avoid canned contrast sentences, decorative subtitles, hero kickers and slash-separated display labels.
 - The shared drawing board uses the word pixels throughout its interface. Keep the heading and useful controls; do not add taglines or redundant helper slogans. Public interactive features must work on the published site before announcing them as live.

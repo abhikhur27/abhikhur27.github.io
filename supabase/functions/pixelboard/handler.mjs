@@ -45,7 +45,14 @@ export function createPublicHandler({serverKey,rpc,clock=Date.now,verificationWe
     if(origin&&!ORIGINS.has(origin))return json(403,{error:'origin_not_allowed'});
     const url=new URL(req.url);if(url.hostname!==HOST)return json(403,{error:'host_not_allowed'});if(url.search)return json(400,{error:'query_not_allowed'});
     const prefix=['/functions/v1/pixelboard','/pixelboard'].find(p=>url.pathname===p||url.pathname.startsWith(p+'/'));if(!prefix)return json(404,{error:'not_found'});
-    let route=url.pathname.slice(prefix.length)||'/state',week=WEEK;
+    let route=url.pathname.slice(prefix.length)||'/state',week=WEEK,discussionOnly=false;
+    if(route.startsWith('/discussion/')){
+      const match=route.match(/^\/discussion\/(\d{4}-\d{2}-\d{2})\/(session|state|comments|reactions)$/);
+      if(!match)return json(404,{error:'not_found'});
+      const date=new Date(match[1]+'T00:00:00Z');
+      if(!Number.isFinite(date.getTime())||date.toISOString().slice(0,10)!==match[1])return json(404,{error:'not_found'});
+      week=match[1];route='/'+match[2];discussionOnly=true;
+    }
     if(route.startsWith('/verification/')){const match=route.match(/^\/verification\/(race|discussion|frozen)\/(session|state|pixels|comments|reactions|archive\.gif)$/);if(!verificationWeeks||!match||!verificationWeeks[match[1]])return json(404,{error:'not_found'});week=verificationWeeks[match[1]];route='/'+match[2];}
     if(!['/session','/state','/pixels','/comments','/reactions','/archive.gif','/health'].includes(route))return json(404,{error:'not_found'});
     if(req.method==='POST'&&week===WEEK&&!publicWriteEnabled)return json(503,{error:'launch_pending'});
@@ -66,6 +73,7 @@ export function createPublicHandler({serverKey,rpc,clock=Date.now,verificationWe
       }
       if(req.method==='GET'&&route==='/state'){
         let data=await rpc('portfolio_mp_snapshot',{p_week:week});if(!data)return json(404,{error:'unknown_week'});
+        if(discussionOnly)return json(200,{week,discussion:{comments:data.comments,reactions:{love:0,insight:0,curious:0,...data.reactions},moderation:'automatic_with_review'}});
         if(data.closed&&!data.archiveReady){
           const history=await rpc('portfolio_mp_history',{p_week:week});if(!Array.isArray(history.events)||history.events.length!==history.eventCount||history.eventCount>50000)throw Error('invalid_history');
           const gif=historyGif(history.events,32,['#ecece6','#111110']);
