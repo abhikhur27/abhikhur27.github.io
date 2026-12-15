@@ -6,10 +6,10 @@ const now = 1800000000000;
 const proof = 'a'.repeat(64);
 const fingerprint = 'b'.repeat(64);
 const origin = 'https://abhikhur.com';
-function setup() {
+function setup(clock=()=>now) {
   const calls=[];
   const comment={id:100,week:'2026-12-14',name:'Abhi',body:'<img src=x onerror=alert(1)>',parentId:80,reason:'rules_v2:reserved_name',createdAt:'2026-12-15T06:37:00Z',fingerprint,moderation:'pending'};
-  const handler=createHandler({projectUrl:'https://example.supabase.co',secretKey:'test-secret-only',now:()=>now,fetcher:async(url,options)=>{
+  const handler=createHandler({projectUrl:'https://example.supabase.co',secretKey:'test-secret-only',now:clock,fetcher:async(url,options)=>{
     const args=JSON.parse(options.body); calls.push({name:url.split('/').at(-1),args});
     if(url.endsWith('/portfolio_newsletter_worker')) return Response.json(args.p_key==='ffe054fe7ae0cb6dc65c3af9b61d5209f439851db43d0ba5997337df154668eb'?{ok:true}:{error:'unauthorized'});
     if(url.endsWith('/portfolio_mp_review_pending')) return Response.json([comment]);
@@ -63,6 +63,13 @@ test('forged, expired and malformed capabilities cannot reach review RPC',async(
   for(const bad of ['',token.replace('100.','101.'),token.slice(0,-1)+(token.endsWith('0')?'1':'0'),'v1.100.'+fingerprint+'.1.'+'0'.repeat(64)]) {
     assert.equal((await s.post('decide',{token:bad,decision:'approve'})).status,403);
   }
+  assert.equal(s.calls.length,before);
+});
+test('a correctly signed capability stops working after seven days',async()=>{
+  let clock=now;const s=setup(()=>clock),{token}=await issued(s);
+  assert.equal((await s.post('inspect',{token})).status,200);
+  const before=s.calls.length;clock+=7*86400*1000;
+  assert.equal((await s.post('decide',{token,decision:'approve'})).status,403);
   assert.equal(s.calls.length,before);
 });
 test('cross-origin, absent-origin, oversized and non-JSON decisions fail closed',async()=>{
