@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#000000" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <title>Abhi's Train Game</title>
+    <link rel="canonical" href="https://abhikhur.com/train/" />
+    <link rel="icon" href="data:," />
+    <meta
+      name="description"
+      content="Take a steam train 3,000 miles from the Atlantic to the Pacific. A little railroad made entirely of text."
+    />
+    <style>
+      :root {
+        --coal: #000;
+        --steam: #ffeacc;
+        --brass: #ffbe63;
+        color-scheme: dark;
+      }
+      html,
+      body {
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        overflow: clip;
+        background: var(--coal);
+        color: var(--steam);
+      }
+      canvas {
+        display: block;
+        width: 100vw;
+        height: 100vh;
+        height: 100dvh;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+      }
+      canvas:focus-visible {
+        outline: 2px solid var(--brass);
+        outline-offset: -2px;
+      }
+      .sr {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+      #safe {
+        position: absolute;
+        visibility: hidden;
+        padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+          env(safe-area-inset-left);
+      }
+    </style>
+  </head>
+  <body>
+    <div id="safe"></div>
+    <canvas tabindex="0" role="application" aria-label="Abhi's Train Game" aria-describedby="keys"
+      >Abhi's Train Game requires JavaScript and Canvas.</canvas
+    >
+    <p class="sr" id="keys">
+      Skip the arrival with any key. Use arrows and Enter to select, Escape for menu. W and S change speed.
+      Space whistles. F stokes. E steps out when stopped. Y opens the yard, T the map, J the journal, H all
+      controls.
+    </p>
+    <div class="sr" role="status" id="live" aria-live="polite" aria-atomic="true"></div>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

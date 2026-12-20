@@ -1,0 +1,402 @@
+import { Grid, clamp, mix } from './renderer.js'
+import { sky } from './sky.js'
+import { route, scenery, stations, nextStop } from './continent.js'
+import { train, hand, dimensions, carCenter } from './train.js'
+import { fresh, load, save, parts, equip, cars } from './progression.js'
+import { Simulation, offline, contract, postcard } from './sim.js'
+import { TrainAudio } from './audio.js'
+import { Interface } from './ui.js'
+import { bind, fullscreen } from './input.js'
+const STEP = 1 / 60
+const g = new Grid(document.querySelector('canvas')),
+  sound = new TrainAudio(),
+  ui = new Interface(g)
+const live = document.querySelector('#live')
+const saved = load(),
+  initial = saved || fresh()
+const app = {
+  g,
+  ui,
+  mode: 'INTRO',
+  touch: matchMedia('(pointer:coarse)').matches,
+  t: 0,
+  until: 0,
+  hasSave: !!saved,
+  zen: false,
+  camera: 0,
+  zoom: 1,
+  yaw: 0.74,
+  pitch: 0.19,
+  walk: 0,
+  look: 0,
+  tilt: 0,
+  skip: false,
+  depart: 0,
+  slow: false,
+  speak(text) {
+    if (text) live.textContent = text
+  },
+  unlock() {
+    sound.unlock(this.sim.s)
+  },
+  notify(msg) {
+    app.notice = msg
+    app.until = app.t + 3
+    app.speak(msg)
+  },
+
+  persist() {
+    if (app.hasSave && !save(app.sim.s)) app.notify('Storage unavailable. Keep this tab open.')
+  },
+  install(s) {
+    this.sim = new Simulation(s, sound, this.notify)
+    this.world = route(s)
+    this.sim.event = (type, msg) => {
+      sound.bell()
+      this.notify(msg)
+      this.persist()
+    }
+  },
+  orbit(x, y) {
+    if (this.mode === 'FIRST_PERSON') {
+      this.look -= x
+      this.tilt = clamp(this.tilt + y, -1.37, 1.2)
+    } else {
+      if (this.camera !== 3) {
+        this.yaw = cam.yaw
+        this.pitch = cam.pitch
+      }
+      this.camera = 3
+      this.yaw -= x
+      this.pitch = clamp(this.pitch + y, 0.04, 1.12)
+    }
+  },
+  open(panel) {
+    ui.open(panel)
+    this.speak(panel ? panel + ' open. Arrows to select, Enter to choose.' : 'Back on the line')
+  },
+  start(reset) {
+    if (reset) {
+      this.install(fresh())
+      sound.sync(this.sim.s)
+      this.receipt = null
+      this.camera = 0
+      this.zoom = 1
+    }
+    this.hasSave = true
+    this.mode = 'RIDE'
+    this.depart = this.t
+    this.open(this.receipt ? 'receipt' : '')
+    this.sim.whistle(false)
+    const id = this.sim.s.whistle
+    sound.whistle(id, this.world, 0.52)
+    sound.whistle(id, this.world, 0.72, 0.39)
+    sound.hiss()
+    this.persist()
+  },
+  act(action, key = '') {
+    const s = this.sim.s,
+      fp = this.mode === 'FIRST_PERSON'
+    const [kind, val] = action.split(':'),
+      id = Number(val)
+    if (action === 'menu' || action === 'close') {
+      if (ui.panel === 'receipt') this.receipt = null
+      if (ui.panel === 'menu' && this.mode === 'MENU') return
+      this.open(ui.panel === 'menu' ? '' : ui.panel ? (this.mode === 'MENU' ? 'menu' : '') : 'menu')
+      this.zen = false
+      return
+    }
+    if (action === 'resume' || action === 'play' || action === 'new') {
+      if (this.mode === 'MENU' || action === 'new') this.start(action === 'new')
+      else this.open('')
+      return
+    }
+    if (['settings', 'help', 'yard', 'map', 'log', 'reset'].includes(action)) {
+      if (this.mode === 'MENU' && ['yard', 'map', 'log'].includes(action)) return
+      this.zen = false
+      this.open(ui.panel === action ? (this.mode === 'MENU' ? 'menu' : '') : action)
+      return
+    }
+    if (kind === 'sound' || kind === 'music') {
+      s[kind] = !s[kind]
+      sound.sync(s)
+      this.notify(kind + ' ' + (s[kind] ? 'on' : 'off'))
+    } else if (kind === 'density') {
+      s.density = (s.density + 1) % 3
+      this.slow = false
+      resize()
+    } else if (kind === 'fs') {
+      fullscreen(this.notify)
+      return
+    } else if (kind === 'reduce') s.reduced = !s.reduced
+    else if (kind === 'season') s.seasonMode = (s.seasonMode + 1) % 5
+    else if (kind === 'sky') s.skySpeed = (s.skySpeed + 1) % 4
+    else if (kind === 'tab') {
+      ui.tab = (ui.tab + id + 5) % 5
+      ui.page = ui.focus = 0
+    } else if (kind === 'next' || kind === 'prev') {
+      ui.page += kind === 'next' ? 1 : -1
+      ui.focus = 0
+    } else if (kind === 'earlier' || kind === 'later')
+      ui.page = clamp(ui.page + (kind === 'earlier' ? 1 : -1), 0, s.cards.length - 1)
+    else if (['engine', 'level', 'car'].includes(kind)) this.notify(equip(s, kind, id))
+    else if (kind === 'part') {
+      s[val] = (s[val] + 1) % parts[val].length
+      if (val === 'whistle') sound.whistle(s.whistle, this.world, 1)
+    } else if (kind === 'move') {
+      const [piece] = s.cars.splice(id, 1)
+      s.cars.splice(id ? id - 1 : s.cars.length, 0, piece)
+    } else if (kind === 'stops' || kind === 'views') s[kind] = !s[kind]
+    else if (kind === 'job') {
+      if (s.contract) s.contract = null
+      else {
+        const job = contract(s)
+        if (!s.cars.includes(job.car)) {
+          this.notify('Attach ' + cars[job.car] + ' in the yard')
+          return
+        }
+        s.contract = job
+      }
+    } else if (kind === 'roam' && s.legs) {
+      s.miles = nextStop(s)
+      s.contract = null
+      // Free travel must not mint a heritage bonus.
+      s.skipped = true
+      if (s.miles === 3000 || s.miles === 0) {
+        s.legs++
+        s.skipped = false
+      }
+      this.notify(stations[s.miles / 150].name)
+    } else if (ui.panel) return
+    else if (kind === 'zen') this.zen = !this.zen
+    else if (kind === 'out') {
+      if (fp) {
+        this.mode = 'RIDE'
+        s.notch = this.lastNotch || 2
+        s.dwell = 0
+        this.sim.breathe()
+        sound.whistle(s.whistle, this.world, 0.65)
+      } else if (s.speed > 0.1 || (s.notch && s.dwell <= 0)) {
+        if (s.notch) this.lastNotch = s.notch
+        s.notch = 0
+        s.dwell = 0
+        this.notify('Braking. Step out at 0 mph.')
+      } else {
+        if (s.notch) this.lastNotch = s.notch
+        this.mode = 'FIRST_PERSON'
+        s.notch = 0
+        this.walk = this.look = this.tilt = 0
+        this.zen = false
+      }
+    } else if (kind === 'fire' && !fp) this.sim.fire()
+    else if (kind === 'whistle') this.sim.whistle(true, this.world)
+    else if (kind === 'smoke' && fp) this.sim.inhale()
+    else if (kind === 'card') {
+      postcard(s, 'A pause along the line')
+      this.notify('Postcard saved')
+    } else if (['left', 'right', 'up', 'down', 'speed'].includes(kind)) {
+      const sign = kind === 'left' || kind === 'down' ? -1 : 1
+      if (fp) {
+        if (key.startsWith('Arrow'))
+          this.orbit(
+            ['left', 'right'].includes(kind) ? -sign * 0.13 : 0,
+            ['up', 'down'].includes(kind) ? -sign * 0.1 : 0,
+          )
+        else this.walk = clamp(this.walk + sign * 0.72, -65, 12)
+      } else if (kind === 'left' || kind === 'right') this.orbit(-sign * 0.1, 0)
+      else {
+        s.notch = kind === 'speed' ? (s.notch + 1) % 4 : clamp(s.notch + sign, 0, 3)
+        s.dwell = 0
+      }
+    } else if ((kind === 'camera' || kind === 'cam') && !fp) {
+      this.camera = kind === 'cam' ? id : (this.camera + 1) % (s.cars.includes(5) ? 5 : 4)
+      this.zoom = 1
+    }
+    if (this.camera === 4 && !s.cars.includes(5)) this.camera = 0
+    if (ui.panel) ui.hits.length = 0
+    this.persist()
+  },
+}
+app.install(initial)
+if (saved) {
+  app.receipt = offline(saved, saved.savedAt ? (Date.now() - saved.savedAt) / 1000 : 0)
+  app.persist()
+}
+const cam = { eye: [0, 0, 0], yaw: 0.8, pitch: 0.24, center: 0.56 }
+let intro = initial.reduced ? 6 : 0
+function camera(w, dt) {
+  const s = app.sim.s,
+    d = dimensions(s),
+    wide = g.W / g.H > 1.15
+  const range = (d.front - d.back) * (g.fx / g.cols)
+  let yaw = 0.81,
+    pitch = 0.066,
+    dist = Math.max(g.H < 500 ? 28 : 19, range * 2.3),
+    center = g.H < 500 ? 0.395 : 0.5,
+    focus = [-0.35, 2.38, 0]
+  const menu = app.mode === 'INTRO' || app.mode === 'MENU'
+
+  if (menu) {
+    const u = clamp(intro / 6),
+      ease = u * u * (3 - 2 * u)
+    yaw = 0.82 * (1 - ease)
+    pitch = mix(0.27, 0.045, ease)
+    dist = mix(Math.max(28, range * 3.75), Math.max(16.5, range * (wide ? 2.84 : 2.21)), ease)
+    center = mix(0.53, wide ? 0.68 : 0.62, ease)
+    focus = [(d.back + d.front) / 2 - (wide ? 2.34 : 1.1), 2.03, 0]
+  } else if (ui.panel === 'yard') {
+    yaw = 0.27
+    pitch = 0.12
+    dist = Math.max(20, range * 3)
+    center = g.cols < 96 ? 0.755 : 0.46
+    focus = [g.cols >= 96 ? -3.7 : 0, 2.3, 0]
+  } else if (app.mode === 'FIRST_PERSON') {
+    yaw = app.look
+    pitch = app.tilt
+    dist = 0
+    focus = [app.walk, w.y(app.walk) + 1.96, w.z(app.walk) + 6.34]
+    center = 0.5
+  } else if (app.camera === 1) {
+    yaw = 0
+    pitch = 0.085
+    dist = Math.max(16, range * 2.6)
+    focus[0] = -1.9
+    center = g.H < 500 ? 0.4 : 0.48
+  } else if (app.camera === 2 || app.camera === 4) {
+    const dome = app.camera === 4 && s.cars.includes(5)
+    const x = s.cars.length ? carCenter(s, dome ? s.cars.indexOf(5) : s.cars.length - 1) : d.back
+    focus = [x, w.y(x) + (dome ? 5.6 : 4.6), w.z(x)]
+    yaw = ((dome ? -1 : 1) * Math.PI) / 2 - Math.atan(w.z(x + 0.5) - w.z(x - 0.5))
+    pitch = 0.05
+    dist = dome ? 0 : 1
+  } else if (app.camera === 3) {
+    yaw = app.yaw
+    pitch = app.pitch
+  }
+  if (!menu && ui.panel !== 'yard') dist *= app.zoom
+  const eye = [
+    focus[0] + Math.sin(yaw) * Math.cos(pitch) * dist,
+    focus[1] + Math.sin(pitch) * dist,
+    focus[2] + Math.cos(yaw) * Math.cos(pitch) * dist,
+  ]
+  const blend =
+    s.reduced || !cam.ready ? 1 : 1 - Math.exp(-dt * (menu ? 12 : app.mode === 'FIRST_PERSON' ? 13 : 5))
+  cam.ready = true
+  for (let i = 0; i < 3; i++) cam.eye[i] = mix(cam.eye[i], eye[i], blend)
+  cam.yaw += Math.atan2(Math.sin(yaw - cam.yaw), Math.cos(yaw - cam.yaw)) * blend
+  cam.pitch = mix(cam.pitch, pitch, blend)
+  cam.center = mix(cam.center, center, blend)
+  g.begin(cam.eye, cam.yaw, cam.pitch, cam.center, w)
+}
+let accumulator = 0,
+  last = 0,
+  raf = 0,
+  slowTime = 0,
+  mean = 16,
+  nextSave = 15,
+  hiddenMark = 0
+function resize() {
+  const mode = app.sim.s.density
+  g.resize(mode === 1 || (!mode && !app.slow))
+  cam.ready = false
+}
+function frame(now) {
+  const raw = last ? now - last : 16.67,
+    dt = clamp(raw * 0.001, 0, 0.075)
+  last = now
+  mean = mean * 0.96 + 0.04 * raw
+  slowTime = mean > 1000 / 42 ? slowTime + dt : 0
+  if (slowTime > 2.5 && !app.slow && !app.sim.s.density) {
+    app.slow = true
+    resize()
+  }
+  app.t += dt
+  if (app.mode === 'INTRO') {
+    intro = Math.min(6, intro + dt * (app.skip ? 18 : 1))
+    if (intro === 6) {
+      app.mode = 'MENU'
+      app.open('menu')
+      sound.bell()
+      sound.hiss()
+    }
+  }
+  const menu = app.mode === 'INTRO' || app.mode === 'MENU'
+  const s = app.sim.s
+  const scene = menu
+    ? {
+        ...s,
+        miles: -((1 - intro / 6) ** 2) * 0.37,
+        legs: 0,
+        day: 0,
+        hour: 17.16,
+        speed: 46 * (1 - intro / 6),
+      }
+    : s
+  const w = (app.world = route(scene))
+  accumulator += dt
+  while (accumulator >= STEP) {
+    if (menu) app.sim.angle += scene.speed * 0.19 * STEP
+    app.sim.update(STEP, w, app.mode === 'RIDE' && !['menu', 'reset', 'receipt'].includes(ui.panel), app.t)
+    accumulator -= STEP
+  }
+  camera(w, dt)
+  sky(g, w, app.t, s.reduced)
+  scenery(g, w, app.t)
+  train(g, w, app.sim, app.t)
+  if (app.mode === 'FIRST_PERSON' && ui.panel !== 'yard') hand(g, app.sim, app.t)
+  g.outline()
+  ui.draw(app)
+  g.flush()
+  if (app.t >= nextSave) {
+    app.persist()
+    nextSave = app.t + 15
+  }
+  raf = requestAnimationFrame(frame)
+}
+function visibility() {
+  cancelAnimationFrame(raf)
+  last = 0
+  if (document.hidden) {
+    hiddenMark = Date.now()
+    app.sim.whistle(false)
+    app.persist()
+    sound.ctx?.suspend().catch(() => {})
+  } else {
+    if (hiddenMark && app.mode === 'RIDE') {
+      const receipt = offline(app.sim.s, (Date.now() - hiddenMark) / 1000)
+      if (receipt) {
+        app.receipt = receipt
+        app.open('receipt')
+        app.persist()
+      }
+    }
+    hiddenMark = 0
+    sound.ctx?.resume().catch(() => {})
+    raf = requestAnimationFrame(frame)
+  }
+}
+const observer = new ResizeObserver(resize)
+function mount() {
+  const controller = new AbortController()
+  const { signal } = controller
+  observer.observe(g.canvas)
+  bind(app, signal)
+  document.addEventListener('visibilitychange', visibility, { signal })
+  window.addEventListener(
+    'pagehide',
+    () => {
+      cancelAnimationFrame(raf)
+      observer.disconnect()
+      controller.abort()
+      app.persist()
+      sound.close()
+    },
+    { once: true },
+  )
+  resize()
+  visibility()
+}
+window.addEventListener('pageshow', (e) => {
+  if (e.persisted) mount()
+})
+mount()
