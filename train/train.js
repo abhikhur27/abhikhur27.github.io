@@ -275,6 +275,11 @@ function carriage(g, w, s, index, t) {
         return car === 4 && Math.sin(t * 4 + u) > 0.88 ? bar : bright
       return null
     })
+    if (car === 1 && Math.sin(t * 0.52) > 0.1) {
+      const h = 2.72 + 0.067 * Math.sin(t * 3)
+      g.oval(at(0, h, 1.21), [0.26, 0.26, 0.085], axes, 'wood', 0.1, id)
+      for (const k of [-1, 1]) g.point(...at(k * 0.13, h + 0.052, 1.32), 'o', 'ivory', 1, id)
+    }
     box(0, 4, 0, [end + 0.11, 0.13, 1.29], metal)
     box(0, 4.18, 0, [end - 0.26, 0.13, 1.11], 'iron')
     if (car === 5) g.oval(at(0, 4.23, 0), [2.94, 0.86, 1.04], axes, 'glass', 0.45, id)
@@ -322,34 +327,84 @@ export function train(g, w, sim, t) {
       )
     if (j % 3 === 0 && q < 0.5) g.point(x - 1, 0.6 + p.y * 0.32, 1.34 + p.drift, '~', 'steam', 1 - q, 8)
   }
+  if (winter && s.speed > 1 && !s.reduced)
+    for (let j = 0; j < 28; j++) {
+      const v = (j * 0.133 + t * 1.54) % 1
+      g.point(
+        d.front - v * 2,
+        0.25 + Math.sin(v * 3.14) * 0.79,
+        (j % 2 ? 1 : -1) * (1 + v * 1.43),
+        '*',
+        'snow',
+        1 - v * 0.51,
+        8,
+      )
+    }
   for (const p of sim.birds)
     if (p.age < p.life) g.point(p.x, p.y, p.z, Math.cos(t * 9 + p.x) > 0 ? 'v' : '^', 'paper', 0.9, 8)
   if (w.light.night || sim.stoke)
     for (const p of sim.sparks)
       if (p.age < p.life) g.point(p.x, p.y, p.z, '.', sim.stoke ? 'ember' : 'starGold', 1, 8)
 }
+// Screen-space pose: the two lit edges stay a character apart at low density.
+const fingers = [
+  '      ___',
+  "     /ooo'--.__",
+  "     '==+++++++'---.__",
+  "        ''---.+++++++'-.__",
+  "    __        '---.+++++++-.",
+  "   /oo'---..___    '-+++++++-.",
+  "   '==+++++++++'----.+++++++++-.",
+  "      ''---..+++++++++++++++++++-.",
+  "            /'----.+++++++++++++++-.",
+  "           ('---.++'++++++++++++++++\\",
+  "            '---.++++++++++++++++++++\\",
+  "                '--.++++++++++++++++++\\",
+  "                    '-.++++++++++++++++\\",
+  "                       '-.++++++++++++++\\",
+  "                         '---.+++++++++++\\",
+  '                            /+++++++++++++\\',
+]
 export function hand(g, sim, t) {
-  const a = [g.right, g.up, g.fwd]
-  const at = (x, y, z) => g.eye.map((v, i) => v + a[0][i] * x + a[1][i] * y + a[2][i] * z)
-  const d = g.cols / g.fx
-  const x = d * 0.135,
-    y = (-g.rows / g.f) * (g.H < 500 ? 0.017 : 0.102) + (sim.drag ? 0.042 : 0),
-    tip = x - 0.134 + sim.drags * 0.016
-  const glove = [lobe(0.1, -0.12, 0, 0.12, 0.14, 0.11), lobe(0.028, -0.056, -0.04, 0.065, 0.07, 0.07)]
-  g.organic(at(x, y, 0.64), a, 1, [-0.12, -0.34, -0.16, 0.25, 0.14, 0.16], glove, 'wood', 7)
-  for (let k = 0; k < 3; k++)
-    g.oval(at(x + 0.052 * k, y - 0.038 * k, 0.57), [0.059, 0.031, 0.042], a, 'paper', 0.1, 7)
-  g.cylinder(at((x + tip) / 2, y + 0.031, 0.56), 0.012, (x - tip) * 0.5, a, 'paper', { id: 7 })
-
-  g.cylinder(at(tip, y + 0.031, 0.56), 0.015, 0.014, a, 'ember', {
-    id: 7,
-    light: sim.drag ? 1 : 0.52,
-    ch: sim.drag ? '*' : '#',
-  })
-  for (let i = 0; i < (sim.exhale ? 48 : 19); i++) {
-    const h = (i * 0.075 + t * 0.24) % 0.46
-    const x1 = tip + 0.032 * Math.sin(37 * h - t * 2) + h * 0.09 * Math.cos(i)
-    g.point(...at(x1, y + 0.05 + h, 0.5 + h * 0.23), 's~(). '[i % 6], 'steam', 1 - h * 1.9, 8)
+  const scale = g.cols > 165 && g.rows > 62 ? 2 : 1
+  const lower = clamp((sim.montage || 0) * 6)
+  const x = Math.max(16, Math.min(g.cols - 39 * scale, Math.floor(g.cols * 0.64 - 8 * scale)))
+  const y = Math.floor(g.rows * (g.rows < 50 ? 0.47 : 0.54) + lower * g.rows * 0.55 - (sim.drag ? 1.7 : 0))
+  const tip = x - Math.floor((14 - Math.min(6, sim.drags + sim.drag * 0.24) * 1.89) * scale)
+  const ink = (x, y, ch, m, l = 1, id = 7, d = 0.087) => g.write(g.idx(x, y), d, ch, m, l, id)
+  for (let r = 0; r < fingers.length; r++) {
+    const line = fingers[r]
+    for (let j = 0; j < line.length * scale; j++) {
+      const ch = line[Math.floor(j / scale)]
+      if (ch === ' ') continue
+      const inside = ch === '+'
+      ink(
+        x + j,
+        y + r,
+        inside ? 'i;tLft:'[(r + j) % 7] : ch,
+        inside ? 'skin' : ch === 'o' ? 'paper' : 'sand',
+        inside ? 0.46 + 0.22 * Math.cos((0.29 * j) / scale - r * 0.6) : 0.96,
+      )
+    }
   }
-  if (sim.exhale > 1) g.point(...at(tip, y - 0.3 * (1.9 - sim.exhale), 0.55), '*', 'ember', 1, 8)
+  for (let j = tip + 1; j <= x + 13 * scale; j++)
+    ink(j, y + 3, j < x + 4 * scale ? '━' : '=', j < x + 4 * scale ? 'ivory' : 'firebox', 1, 7, 0.078)
+  ink(tip, y + 3, sim.drag ? '*@#'[Math.floor(t * 12) % 3] : '#', 'ember', sim.drag ? 1 : 0.73)
+  if (lower === 1) return
+  for (let i = 0; i < (sim.exhale ? 59 : 20); i++) {
+    const h = (i * 0.057 + t * 0.36) % 1
+    const curl = Math.sin(9 * h + t * 2) * 2 + Math.cos(17 * h - t) * 1.5
+    ink(
+      tip + curl - h * 9 + (i % 3) * h * 3,
+      y + 2 - h * g.rows * 0.32,
+      's~().'[i % 5],
+      'steam',
+      1 - 0.84 * h,
+      8,
+      0.12,
+    )
+  }
+  if (sim.exhale > 1)
+    for (let j = 0; j < 3; j++)
+      ink(tip - j, y + 4 + (1.9 - sim.exhale) * (7 + 4 * j), '*.·'[j], 'ember', sim.exhale * 0.5, 8)
 }

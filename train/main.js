@@ -1,9 +1,10 @@
 import { Grid, clamp, mix } from './renderer.js'
 import { sky } from './sky.js'
-import { route, scenery, stations, nextStop } from './continent.js'
+import { route, scenery, places, nextStop } from './continent.js'
 import { train, hand, dimensions, carCenter } from './train.js'
 import { fresh, load, save, parts, equip, cars } from './progression.js'
-import { Simulation, offline, contract, postcard } from './sim.js'
+import { Walker } from './walk.js'
+import { Simulation, offline, contract, postcard, jump, canWalk } from './sim.js'
 import { TrainAudio } from './audio.js'
 import { Interface } from './ui.js'
 import { bind, fullscreen } from './input.js'
@@ -27,9 +28,7 @@ const app = {
   zoom: 1,
   yaw: 0.74,
   pitch: 0.19,
-  walk: 0,
-  look: 0,
-  tilt: 0,
+  walker: new Walker(),
   skip: false,
   depart: 0,
   slow: false,
@@ -53,14 +52,14 @@ const app = {
     this.world = route(s)
     this.sim.event = (type, msg) => {
       sound.bell()
-      this.notify(msg)
+      if (type === 'stamp') this.speak(msg)
+      else this.notify(msg)
       this.persist()
     }
   },
   orbit(x, y) {
     if (this.mode === 'FIRST_PERSON') {
-      this.look -= x
-      this.tilt = clamp(this.tilt + y, -1.37, 1.2)
+      if (this.sim.montage == null) this.walker.turn(x, y)
     } else {
       if (this.camera !== 3) {
         this.yaw = cam.yaw
@@ -72,6 +71,9 @@ const app = {
     }
   },
   open(panel) {
+    this.walker.keys.clear()
+    this.walker.stickX = this.walker.stickY = 0
+    if (panel === 'map') ui.destination = Math.round(this.sim.s.miles / 75)
     ui.open(panel)
     this.speak(panel ? panel + ' open. Arrows to select, Enter to choose.' : 'Back on the line')
   },
@@ -87,6 +89,8 @@ const app = {
     this.mode = 'RIDE'
     this.depart = this.t
     this.open(this.receipt ? 'receipt' : '')
+    if (!this.sim.s.miles && !this.sim.s.paidMiles && this.sim.s.notch && !this.sim.s.skipped)
+      this.sim.s.dwell = 6
     this.sim.whistle(false)
     const id = this.sim.s.whistle
     sound.whistle(id, this.world, 0.52)
@@ -94,12 +98,25 @@ const app = {
     sound.hiss()
     this.persist()
   },
-  act(action, key = '') {
+  act(action) {
     const s = this.sim.s,
       fp = this.mode === 'FIRST_PERSON'
     const [kind, val] = action.split(':'),
       id = Number(val)
+    if (fp && this.sim.montage != null && this.sim.montage < 1) return
+    if (action === 'options') {
+      ui.open('options')
+      return
+    }
+    if (action === 'menu' && fp && this.sim.drag) {
+      this.sim.breathe()
+      if (this.sim.montage != null) return
+    }
     if (action === 'menu' || action === 'close') {
+      if (ui.panel === 'options') {
+        ui.open('map')
+        return
+      }
       if (ui.panel === 'receipt') this.receipt = null
       if (ui.panel === 'menu' && this.mode === 'MENU') return
       this.open(ui.panel === 'menu' ? '' : ui.panel ? (this.mode === 'MENU' ? 'menu' : '') : 'menu')
@@ -112,7 +129,9 @@ const app = {
       return
     }
     if (['settings', 'help', 'yard', 'map', 'log', 'reset'].includes(action)) {
-      if (this.mode === 'MENU' && ['yard', 'map', 'log'].includes(action)) return
+      if (this.mode === 'MENU' && ['yard', 'log'].includes(action)) return
+      if (fp && this.sim.drag) this.sim.breathe()
+      if (fp && this.sim.montage != null && this.sim.montage < 1) return
       this.zen = false
       this.open(ui.panel === action ? (this.mode === 'MENU' ? 'menu' : '') : action)
       return
@@ -132,7 +151,7 @@ const app = {
     else if (kind === 'season') s.seasonMode = (s.seasonMode + 1) % 5
     else if (kind === 'sky') s.skySpeed = (s.skySpeed + 1) % 4
     else if (kind === 'tab') {
-      ui.tab = (ui.tab + id + 5) % 5
+      ui.tab = id
       ui.page = ui.focus = 0
     } else if (kind === 'next' || kind === 'prev') {
       ui.page += kind === 'next' ? 1 : -1
@@ -157,55 +176,82 @@ const app = {
         }
         s.contract = job
       }
-    } else if (kind === 'roam' && s.legs) {
-      s.miles = nextStop(s)
-      s.contract = null
-      // Free travel must not mint a heritage bonus.
-      s.skipped = true
-      if (s.miles === 3000 || s.miles === 0) {
-        s.legs++
-        s.skipped = false
-      }
-      this.notify(stations[s.miles / 150].name)
+    } else if (kind === 'place' || kind === 'step') {
+      ui.destination = (id + places.length + (kind === 'step' ? ui.destination : 0)) % places.length
+      this.speak(places[ui.destination].name)
+      return
+    } else if (kind === 'jump' && ui.panel === 'map') {
+      jump(s, places[ui.destination].mile)
+      this.sim.whistle(false)
+      this.install(s)
+      this.mode = 'RIDE'
+      this.hasSave = true
+      this.receipt = null
+      this.camera = 0
+      this.zoom = 1
+      cam.ready = false
+      this.open('')
+      this.notify(places[ui.destination].name + ' · No fares earned')
     } else if (ui.panel) return
     else if (kind === 'zen') this.zen = !this.zen
-    else if (kind === 'out') {
+    else if (kind === 'brake' && !fp) {
+      s.notch = 0
+      s.dwell = 0
+      s.planned = null
+    } else if (kind === 'guide' && fp && !this.walker.seated) {
+      this.walker.guideTo(false)
+    } else if (kind === 'out') {
+      const walker = this.walker
       if (fp) {
-        this.mode = 'RIDE'
-        s.notch = this.lastNotch || 2
-        s.dwell = 0
-        this.sim.breathe()
-        sound.whistle(s.whistle, this.world, 0.65)
-      } else if (s.speed > 0.1 || (s.notch && s.dwell <= 0)) {
-        if (s.notch) this.lastNotch = s.notch
-        s.notch = 0
-        s.dwell = 0
-        this.notify('Braking. Step out at 0 mph.')
-      } else {
-        if (s.notch) this.lastNotch = s.notch
+        if (walker.guide) return
+        if (walker.seated && this.sim.montage == null) {
+          this.sim.breathe()
+          if (this.sim.montage == null) {
+            walker.seated = false
+            walker.z = 10.1
+          }
+        } else if (!walker.seated && walker.near && val !== 'board') walker.guideTo(true)
+        else {
+          this.mode = 'RIDE'
+          this.sim.drags = 0
+          this.sim.montage = null
+          this.sim.exhale = this.sim.cool = 0
+          s.notch = this.lastNotch || 2
+          s.dwell = 0
+          this.sim.whistleAge = 0
+          sound.whistle(s.whistle, this.world, 0.72)
+          this.zen = false
+        }
+      } else if (canWalk(s)) {
+        this.lastNotch = s.notch || 2
         this.mode = 'FIRST_PERSON'
         s.notch = 0
-        this.walk = this.look = this.tilt = 0
+        s.dwell = 0
+        s.planned = null
+        walker.reset()
         this.zen = false
+        this.until = 0
+      } else {
+        const mile = nextStop(s, 75)
+        if (Math.abs(mile - s.miles) <= 2) {
+          s.planned = mile
+          if (!s.notch) s.notch = 1
+          this.notify('Stopping at ' + places[mile / 75].name)
+        } else this.notify('Step out at a stop · T opens the map')
       }
     } else if (kind === 'fire' && !fp) this.sim.fire()
     else if (kind === 'whistle') this.sim.whistle(true, this.world)
-    else if (kind === 'smoke' && fp) this.sim.inhale()
+    else if (kind === 'smoke' && fp && this.walker.seated) this.sim.inhale()
     else if (kind === 'card') {
       postcard(s, 'A pause along the line')
       this.notify('Postcard saved')
     } else if (['left', 'right', 'up', 'down', 'speed'].includes(kind)) {
       const sign = kind === 'left' || kind === 'down' ? -1 : 1
-      if (fp) {
-        if (key.startsWith('Arrow'))
-          this.orbit(
-            ['left', 'right'].includes(kind) ? -sign * 0.13 : 0,
-            ['up', 'down'].includes(kind) ? -sign * 0.1 : 0,
-          )
-        else this.walk = clamp(this.walk + sign * 0.72, -65, 12)
-      } else if (kind === 'left' || kind === 'right') this.orbit(-sign * 0.1, 0)
+      if (fp) return
+      if (kind === 'left' || kind === 'right') this.orbit(-sign * 0.1, 0)
       else {
         s.notch = kind === 'speed' ? (s.notch + 1) % 4 : clamp(s.notch + sign, 0, 3)
+        s.planned = null
         s.dwell = 0
       }
     } else if ((kind === 'camera' || kind === 'cam') && !fp) {
@@ -229,10 +275,10 @@ function camera(w, dt) {
     d = dimensions(s),
     wide = g.W / g.H > 1.15
   const range = (d.front - d.back) * (g.fx / g.cols)
-  let yaw = 0.81,
-    pitch = 0.066,
+  let yaw = 0.81 - 1.28 * clamp(1 - Math.abs(w.stopX) / 44),
+    pitch = 0.041,
     dist = Math.max(g.H < 500 ? 28 : 19, range * 2.3),
-    center = g.H < 500 ? 0.395 : 0.5,
+    center = g.H < 500 ? 0.46 : 0.53,
     focus = [-0.35, 2.38, 0]
   const menu = app.mode === 'INTRO' || app.mode === 'MENU'
 
@@ -249,13 +295,14 @@ function camera(w, dt) {
     pitch = 0.12
     dist = Math.max(20, range * 3)
     center = g.cols < 96 ? 0.755 : 0.46
-    focus = [g.cols >= 96 ? -3.7 : 0, 2.3, 0]
+    focus = [g.cols >= 104 ? -5.4 : 0, 2.3, 0]
   } else if (app.mode === 'FIRST_PERSON') {
-    yaw = app.look
-    pitch = app.tilt
+    const foot = app.walker
+    yaw = foot.look
+    pitch = foot.tilt
     dist = 0
-    focus = [app.walk, w.y(app.walk) + 1.96, w.z(app.walk) + 6.34]
-    center = 0.5
+    focus = [foot.x, w.y(foot.x) + foot.height + foot.bob, w.z(foot.x) + foot.z]
+    center = 0.52
   } else if (app.camera === 1) {
     yaw = 0
     pitch = 0.085
@@ -280,7 +327,7 @@ function camera(w, dt) {
     focus[2] + Math.cos(yaw) * Math.cos(pitch) * dist,
   ]
   const blend =
-    s.reduced || !cam.ready ? 1 : 1 - Math.exp(-dt * (menu ? 12 : app.mode === 'FIRST_PERSON' ? 13 : 5))
+    s.reduced || !cam.ready || app.mode === 'FIRST_PERSON' ? 1 : 1 - Math.exp(-dt * (menu ? 12 : 5))
   cam.ready = true
   for (let i = 0; i < 3; i++) cam.eye[i] = mix(cam.eye[i], eye[i], blend)
   cam.yaw += Math.atan2(Math.sin(yaw - cam.yaw), Math.cos(yaw - cam.yaw)) * blend
@@ -297,7 +344,7 @@ let accumulator = 0,
   hiddenMark = 0
 function resize() {
   const mode = app.sim.s.density
-  g.resize(mode === 1 || (!mode && !app.slow))
+  g.resize(mode === 1 || (!mode && !app.slow), !mode)
   cam.ready = false
 }
 function frame(now) {
@@ -305,8 +352,8 @@ function frame(now) {
     dt = clamp(raw * 0.001, 0, 0.075)
   last = now
   mean = mean * 0.96 + 0.04 * raw
-  slowTime = mean > 1000 / 42 ? slowTime + dt : 0
-  if (slowTime > 2.5 && !app.slow && !app.sim.s.density) {
+  slowTime = mean > 1000 / 54 ? slowTime + dt : 0
+  if (slowTime > 1.15 && !app.slow && !app.sim.s.density) {
     app.slow = true
     resize()
   }
@@ -332,18 +379,25 @@ function frame(now) {
         speed: 46 * (1 - intro / 6),
       }
     : s
-  const w = (app.world = route(scene))
+  const fp = app.mode === 'FIRST_PERSON',
+    sunset = app.sim.montage
+  const w = (app.world = route(fp && sunset != null ? { ...s, hour: 15.8 + sunset * 5.2 } : scene))
+  w.walking = fp && !app.walker.seated
+  w.sunset = sunset
+  w.reduced = s.reduced
   accumulator += dt
   while (accumulator >= STEP) {
     if (menu) app.sim.angle += scene.speed * 0.19 * STEP
-    app.sim.update(STEP, w, app.mode === 'RIDE' && !['menu', 'reset', 'receipt'].includes(ui.panel), app.t)
+    if (fp && !ui.panel) app.walker.tick(STEP, s.reduced, app.sim)
+    app.sim.update(STEP, w, app.mode === 'RIDE' && !ui.panel, app.t)
     accumulator -= STEP
   }
   camera(w, dt)
   sky(g, w, app.t, s.reduced)
-  scenery(g, w, app.t)
+  scenery(g, w, app.t, app.sim)
   train(g, w, app.sim, app.t)
-  if (app.mode === 'FIRST_PERSON' && ui.panel !== 'yard') hand(g, app.sim, app.t)
+  if (fp && app.walker.seated && ui.panel !== 'yard' && (sunset == null || sunset < 0.18))
+    hand(g, app.sim, app.t)
   g.outline()
   ui.draw(app)
   g.flush()
@@ -362,7 +416,7 @@ function visibility() {
     app.persist()
     sound.ctx?.suspend().catch(() => {})
   } else {
-    if (hiddenMark && app.mode === 'RIDE') {
+    if (hiddenMark && app.mode === 'RIDE' && !ui.panel) {
       const receipt = offline(app.sim.s, (Date.now() - hiddenMark) / 1000)
       if (receipt) {
         app.receipt = receipt

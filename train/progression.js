@@ -36,6 +36,10 @@ export function fresh() {
     version: 1,
     miles: 0,
     legs: 0,
+    paidMiles: 0,
+    visited: [0],
+    completed: [],
+    planned: null,
     heritage: 0,
     skipped: false,
     cash: 400,
@@ -78,6 +82,7 @@ export function sanitize(raw) {
   if (raw.version === 0) raw = { ...raw, cash: raw.fares ?? raw.cash }
   for (const [k, max] of Object.entries({
     miles: 3000,
+    paidMiles: 1e12,
     cash: 1e12,
     speed: 200,
     pressure: 100,
@@ -125,6 +130,14 @@ export function sanitize(raw) {
         )
         .slice(0, 100)
     : []
+  s.visited = [...new Set([0, ...list('visited', 40)])]
+  s.completed = [...new Set(list('completed', 40))]
+  if (
+    integer(raw.planned, 3000) &&
+    raw.planned % 75 === 0 &&
+    (raw.planned - s.miles) * (s.legs % 2 ? -1 : 1) > 0
+  )
+    s.planned = raw.planned
   const job = raw.contract
   if (
     job &&

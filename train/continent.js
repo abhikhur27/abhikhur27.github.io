@@ -1,6 +1,7 @@
 import { AXES, UP, clamp, mix } from './renderer.js'
 import { daylight } from './sky.js'
-import { lobe } from './field.js'
+import { landscape } from './wild.js'
+import { depot } from './depot.js'
 export const regions = [
   'Atlantic Pine',
   'Appalachia',
@@ -35,6 +36,33 @@ export const names = [
   'Pacific Terminus',
 ]
 export const stations = names.map((name, i) => ({ name, mile: i * 150 }))
+const overlooks = [
+  'Alder Lighthouse Bluff',
+  'Granite Inlet',
+  'Blue Ridge Gap',
+  'Laurel Hollow',
+  'Dogwood Creek',
+  'Wheatgrass Run',
+  'Prairie Windmill Rest',
+  'Bison Grassland',
+  'Cottonwood Creek',
+  'Snowcap Pass',
+  'Eagle Gorge Trestle',
+  'High Divide',
+  'Alpine Lake',
+  'Sagebrush Bend',
+  'Painted Canyon Rim',
+  'Sandstone Steps',
+  'Redwood Cathedral',
+  'Fern Falls',
+  'Pacific Sunset Cliffs',
+  'Beacon Cove',
+]
+export const places = Array.from({ length: 41 }, (_, id) => ({
+  mile: id * 75,
+  scenic: !!(id % 2),
+  name: id % 2 ? overlooks[id >> 1] : names[id / 2],
+}))
 export const landmarks = [
   'Alder Light',
   'Deer hollow',
@@ -75,12 +103,21 @@ export function route(s) {
     depot = (station * 150 - mile) * 160 * dir
   const overlook = (Math.round((mile - 75) / 150) * 150 + 75 - mile) * 160 * dir
   const bend = 0.0028 * Math.sin(mile * 1.38) + 0.0017 * Math.cos(mile * 0.8)
-  const bridge = Math.abs((mile % 12) - 5) < 0.53 && Math.abs(depot) > 90
-  const tunnel =
-    (region === 3 || region === 5 || region === 1) &&
-    Math.abs((mile % 14) - 8) < 0.76 &&
-    Math.abs(depot) > 100 &&
-    !bridge
+  const stopX = Math.abs(depot) < Math.abs(overlook) ? depot : overlook
+  let span = spanAt(mile, dir, 12, 5, 60)
+  // The named trestle sits just past the platform, outside the fenced apron.
+  const eagle = dir * (1575 * 160 + 91)
+  if (Math.abs(eagle - pos) < Math.abs(span.center - pos))
+    span = { start: eagle - 60, center: eagle, end: eagle + 60 }
+  // Every fifth mile of a twelve-mile section has a crossing; the
+  // mountain bore is offset three miles so it never intersects a bridge.
+  const bore = [1, 3, 5].includes(region) ? spanAt(mile, dir, 12, 8, 54) : null
+  const onDeck = Math.abs(pos - span.center) <= 60
+  const inside = !!bore && Math.abs(pos - bore.center) <= 54
+  const coast = mix(+(prev === 0 || prev === 6), +(n === 0 || n === 6), blend)
+  const arid = mix(+(prev === 4), +(n === 4), blend)
+  const amplitude = mix(relief[prev], relief[n], blend)
+  const cut = 6 + 0.43 * amplitude
   const front = hash(Math.floor(mile / 14), s.day + 8)
   const weather =
     season === 3
@@ -93,7 +130,7 @@ export function route(s) {
             ? 'Mist'
             : 'Clear'
   const light = daylight(s.hour, s.day)
-  if (tunnel) light.night = 1
+  if (bore) light.night = Math.max(light.night, smooth((59 - Math.abs(pos - bore.center)) / 11))
   return {
     region,
     prev,
@@ -105,8 +142,20 @@ export function route(s) {
     station,
     depot,
     overlook,
-    bridge,
-    tunnel,
+    span,
+    bore,
+    inside,
+    onDeck,
+    stopX,
+    arid,
+    amplitude,
+    coast,
+    cut,
+    water: mix(
+      -cut + 1.8,
+      -1.32 + 0.15 * (season === 0),
+      coast * smooth((Math.abs(pos - span.center) - 90) / 155),
+    ),
     pos,
     mile,
     season,
@@ -144,142 +193,376 @@ export function pose(w, x) {
   }
   return { axes, at, vertical: [axes[1], axes[2], axes[0]], wheel: [axes[2], axes[0], axes[1]] }
 }
+
 const ground = ['grass', 'pine', 'prairieGold', 'rock', 'terracotta', 'pine', 'grass']
-export function terrainH(x, z, w) {
-  const d = Math.abs(z - w.z(x))
-  if (w.bridge) return -9 + Math.min(7, Math.abs(z) * 0.12)
-  if (d < 2.2) return w.y(x) - 0.16 - 0.11 * d
-  if (((w.region === 0 || w.region === 6) && z < -5) || (Math.abs((w.mile % 8) - 4) < 0.4 && d > 6)) return -2
-  return (
-    w.y(x) -
-    0.45 +
-    Math.min(1, (d - 2.2) * 0.12) *
-      (0.36 * Math.cos(x * 0.29 + w.pos * 0.29 + z * 0.32) + 0.24 * Math.sin(z * 0.53))
-  )
+const relief = [2.8, 6.5, 1.85, 11, 9, 9, 5]
+const smooth = (x) => {
+  x = clamp(x)
+  return x * x * (3 - 2 * x)
 }
-export function scenery(g, w, t) {
-  const [ex, ey, ez] = g.eye,
-    { region, season, light } = w
-  const cold = season === 3,
-    mountain = region === 3,
-    desert = region === 4
-  const dark = light.night > 0.4 || w.tunnel || w.weather === 'Mist'
-  const water = w.bridge ? -6 : -1.1
+export const shoreZ = (X) =>
+  -17 + 5 * Math.sin(0.066 * X) + 2.4 * Math.sin(0.18 * X) + 0.9 * Math.cos(0.38 * X)
+function spanAt(mile, dir, period, phase, half) {
+  const mid = (Math.round((mile - phase) / period) * period + phase) * 160
+  const center = dir * mid
+  return { start: center - half, end: center + half, center }
+}
+// The train is the origin for rendering only. Features repeat in track metres.
+// Keep a one-metre strip of longitudinal samples, shared by all ground rays.
+const lanes = Array.from({ length: 6 }, () => new Float64Array(401))
+let current
+function sample(w) {
+  current = w
+  const [track, grade, shore, rolling, rock, river] = lanes
+  for (let i = 0; i <= 400; i++) {
+    const x = i - 200,
+      X = x + w.pos
+    track[i] = w.z(x)
+    grade[i] = w.y(x)
+    shore[i] = shoreZ(X)
+    rolling[i] = Math.sin(0.062 * X) * 0.34 + 0.19 * Math.cos(0.194 * X)
+    rock[i] = smooth(0.5 + Math.sin(0.083 * X))
+    river[i] = Math.max(w.span.start - X, X - w.span.end)
+  }
+}
+function lerp(lane, j, f) {
+  return lane[j] + f * (lane[j + 1] - lane[j])
+}
+export function terrainH(X, z, w) {
+  if (current !== w) sample(w)
+  const x = X - w.pos,
+    p = clamp(x + 200, 0, 399.999),
+    j = p | 0,
+    f = p - j
+  const track = lerp(lanes[0], j, f),
+    base = lerp(lanes[1], j, f),
+    lat = z - track,
+    d = Math.abs(lat)
+  const ramp = lerp(lanes[5], j, f)
+  const gorge = smooth((-ramp + Math.sin(z * 0.26) * 5 * smooth((d - 2) / 9)) / 18)
+  const shoulder = smooth((d - 1.55) / 1.75)
+  const ballast = base - 0.15 - 0.36 * shoulder
+  if (d < 2.3) return ballast - w.cut * gorge
+  const hills =
+    lerp(lanes[3], j, f) +
+    0.35 * Math.cos(0.11 * z + 0.035 * X) +
+    0.11 * Math.cos(0.36 * z - 0.2 * X) +
+    0.05 * Math.sin(0.85 * z + 0.53 * X)
+  const rise = smooth((d - 6) / 31)
+  const crest = w.amplitude * (0.66 + hills) * rise
+  const step = crest * 0.51,
+    k = Math.floor(step)
+  let h =
+    ballast +
+    smooth((d - 2.3) / 1.5) * (hills * 0.9 + mix(crest, 1.96 * (k + smooth((step - k - 0.36) * 4)), w.arid))
+  if (w.coast > 0) {
+    const beach = lat - lerp(lanes[2], j, f),
+      rock = lerp(lanes[4], j, f)
+    const cliff = mix(smooth((beach + 3) / 10), smooth((beach + 1.2) / 3), rock)
+    h = mix(h, mix(w.water - 0.8, h + rock * 0.66, cliff), w.coast * smooth((d - 2.3) / 4))
+  }
+  const apron = smooth((24 - Math.abs(x - w.stopX)) / 6) * smooth((16 - d) / 3)
+  h = mix(h, ballast, apron)
+  return mix(h, mix(ballast, base + 0.26 * hills, smooth((d - 2.3) / 3)) - w.cut, gorge)
+}
+function panorama(g, w) {
+  const cold = w.season === 3,
+    fall = w.season === 2,
+    dry = w.region === 4
+  const fog = w.weather === 'Mist',
+    dark = w.light.night
+  const previous = [0, 0, 0, 0]
   for (let c = 0; c < g.cols; c++) {
-    const a = Math.atan2(g.rx[c], -g.rz[c]) * 7 + w.pos * 0.003
-    for (let layer = 0; layer < 3; layer++) {
-      const peak = Math.abs(
-        Math.sin(a * 0.56 + layer) +
-          0.34 * Math.cos(a * 2.3) +
-          0.17 * Math.sin(a * 7 + layer) +
-          0.07 * Math.cos(a * 13),
-      )
-      const h = (0.66 - layer * 0.165) * w.ridge * (0.38 + 0.62 * peak)
-      const top = desert ? Math.floor(h * 24) / 24 : h
-      for (let r = 0, i = c; r < g.rows; r++, i += g.cols) {
-        const y = g.ry[i]
-        if (y > top) continue
-        if (y < -0.044) break
-        const k = hash(c, layer * 3 + r)
-        if (k < 0.21) continue
-        const snow = (mountain || cold) && y > top * 0.68 && layer === 0
+    const a = Math.atan2(g.rx[c], -g.rz[c])
+    let bottom = g.rows - 1
+    // Each layer paints just its exposed strip, from the valley up.
+    for (let l = 3; l >= 0; l--) {
+      const u = a + w.pos * (0.00015 + 0.00014 * l)
+      const ridge =
+        Math.sin(5 * u + l * 3) +
+        0.44 * Math.sin(11 * u - l) +
+        0.18 * Math.cos(27 * u + l) +
+        0.065 * Math.sin(79 * u)
+      const rough = hash(Math.round(u * 160), l)
+      let h = (0.78 + 0.24 * ridge) * w.ridge * (1 - 0.32 * l)
+      if (w.region === 1) h *= 0.88
+      if (w.arid > 0) h = mix(h, 0.038 * Math.floor(h * 26) + 0.004 * rough, w.arid)
+      if (w.coast > 0) h *= 1 - w.coast * smooth((Math.cos(4 * u) + 0.2) * 1.4) * 0.98
+      if (l === 2) h += 0.022 * rough
+      if (l === 3) h = 0.012 + 0.005 * ridge + (fog ? 0.022 : 0)
+      const slope = h - previous[l]
+      previous[l] = h
+      const mat =
+        l === 3
+          ? w.light.dusk > 0.4
+            ? 'haze'
+            : 'mist'
+          : dry
+            ? l
+              ? 'terracotta'
+              : 'autumnRed'
+            : l === 0
+              ? 'mist'
+              : l === 1
+                ? 'slate'
+                : cold
+                  ? 'snow'
+                  : fall
+                    ? rough < 0.5
+                      ? 'autumnRed'
+                      : 'autumnGold'
+                    : w.region === 2
+                      ? 'prairieGold'
+                      : 'pine'
+      while (bottom >= 0 && g.ry[bottom * g.cols + c] < -0.021) bottom--
+      while (bottom >= 0) {
+        const i = bottom * g.cols + c,
+          y = g.ry[i]
+        if (y > h) break
+        const k = hash(c, bottom >> 1),
+          peak = h - y < 1.04 / g.f
+        const snow =
+          !l && (cold || w.region === 3 || w.region === 5) && y > 0.14 && y > h * (0.69 + 0.2 * rough)
+        const ch =
+          l === 3
+            ? k > 0.63
+              ? '-'
+              : '.'
+            : l === 2 && !dry
+              ? 'mn^A:.'[Math.floor(k * 6)]
+              : peak
+                ? dry
+                  ? '_'
+                  : slope > 0.005
+                    ? '/'
+                    : slope < -0.005
+                      ? '\\'
+                      : '^'
+                : dry
+                  ? '=:-.'[bottom % 4]
+                  : k > 0.67
+                    ? slope > 0
+                      ? '/'
+                      : '\\'
+                    : k > 0.34
+                      ? ':'
+                      : '.'
         g.write(
           i,
-          210 - layer * 48,
-          y > top - 0.013 ? '^' : k > 0.86 ? '/' : k > 0.73 ? '\\' : k > 0.52 ? ':' : '.',
-          snow ? 'snow' : desert ? 'terracotta' : layer === 0 ? 'mist' : layer === 1 ? 'slate' : 'pine',
-          0.31 + k * 0.5 - layer * 0.06,
+          285 - l * 9,
+          ch,
+          snow ? 'snow' : mat,
+          (snow ? 0.88 : l === 3 ? 0.49 : 0.32 + 0.14 * l + 0.18 * k + (slope > 0 ? 0.14 : 0)) *
+            (1 - 0.48 * dark),
         )
+        bottom--
       }
     }
   }
+}
 
-  for (let i = 0; i < g.depth.length; i++) {
+export function scenery(g, w, t, sim) {
+  const [ex, ey, ez] = g.eye
+  const cold = w.season === 3,
+    dark = w.light.night > 0.4 || w.inside || w.weather === 'Mist'
+  sample(w)
+  panorama(g, w)
+  const level = w.grade * ex - 0.2 - ey
+  const ocean = w.coast > 0.5
+  for (let i = 0; i < g.rx.length; i++) {
     const dy = g.ry[i],
       dx = g.rx[i],
       dz = g.rz[i]
-    if (w.tunnel) {
-      const t1 = ((dz > 0 ? 5 : -5) - ez) / dz,
-        t2 = dy > 0 ? (7 - ey) / dy : Infinity
-      const d = Math.min(t1, t2)
-      if (d > 0 && d < 95) {
-        const x = ex + dx * d,
-          y = ey + d * dy
-        g.write(
-          i,
-          d,
-          Math.abs((x + w.pos) % 5) < 0.22 ? '|' : hash(i >> 3) > 0.5 ? '#' : ':',
-          'wood',
-          x > 0 ? 0.85 : 0.45,
-        )
+    if (dy >= 0) continue
+    const rate = dy - w.grade * dx
+    let d = rate < -0.00001 ? level / rate : 420
+    if (d > 0.04 && d <= 125) {
+      for (let pass = 0; pass < 3; pass++) {
+        const h = Math.max(w.water, terrainH(w.pos + ex + dx * d, ez + dz * d, w))
+        // Damping keeps a ray grazing a steep hill from bouncing across the valley.
+        d += clamp((h - ey - d * dy) / rate, -0.48 * d, 0.65 * d) * 0.8
+        if (d > 125) break
       }
     }
-    if (dy >= 0.02) continue
-    const rate = dy - w.grade * dx
-    if (rate >= -0.007) continue
-    let d = (w.grade * ex - ey - 0.27) / rate
-    for (let k = 0; k < 3; k++) {
-      if (d <= 0.04 || d > 114) break
-      const x = ex + dx * d,
-        z = ez + dz * d
-      d += (Math.max(water, terrainH(x, z, w)) - ey - d * dy) / rate
+    if (d <= 0.04 || d > 125) {
+      const far = clamp(d <= 0.04 ? 420 : d, 125, 420),
+        fade = smooth((420 - far) / 295),
+        k = hash(i)
+      const sea = ocean && dz < 0
+      g.write(
+        i,
+        far,
+        sea ? '~' : k > 0.8 ? '-' : k > 0.57 ? ':' : '.',
+        k > fade ? 'mist' : sea ? 'water' : ground[w.region],
+        0.36 + 0.22 * fade,
+      )
+      continue
     }
-    if (d <= 0.04 || d > 114) continue
     const x = ex + dx * d,
-      z = ez + dz * d,
-      local = x + w.pos
-    const k = hash(Math.floor(local * 3), Math.floor(z * 3))
-    const lateral = Math.abs(z - w.z(x))
-    const cone = dark && x > 4 && lateral < (x - 3) * 0.28 ? clamp(1 - x / 34) : 0
-    if (terrainH(x, z, w) < water) {
-      const wave = Math.sin(4 * local + z * 8 + t * 2) + Math.cos(z * 15 - x - t)
+      X = x + w.pos,
+      z = ez + dz * d
+    const k = hash(Math.floor(X * 3), Math.floor(z * 3)),
+      lat = z - w.z(x),
+      dist = Math.abs(lat)
+    const h = terrainH(X, z, w),
+      bank = h - w.water
+    const glow = dark && x > 4 && dist < (x - 3) * 0.28 ? clamp(1 - x / 34) : 0
+    if ((bank < 0.28 && dist > 2.3) || bank < 0) {
+      const wave = Math.sin(2.8 * X + z * 6 + t * 2) + Math.cos(z * 12 - X - t)
+      const foam = bank > -0.23 + wave * 0.085
       const glint = Math.abs(dx + 0.4 * dz + wave * 0.06) < 0.09
       const reflect = dark && x < 0 && x > -48 && Math.cos(x * 3.2 + wave) > 0.42
+      const ice = cold && !ocean
       g.write(
         i,
         d,
-        glint ? '+' : reflect ? '=' : wave > 0.3 ? '~' : k > 0.5 ? '-' : '.',
-        reflect ? 'warmWindow' : glint ? (light.night > 0.5 ? 'moon' : 'gold') : 'water',
-        0.45 + k * 0.38,
+        foam
+          ? wave > 0
+            ? '≈'
+            : '~'
+          : glint
+            ? '+'
+            : reflect
+              ? '='
+              : ice
+                ? '-'
+                : wave > 0.3
+                  ? '~'
+                  : k > 0.5
+                    ? '-'
+                    : '.',
+        foam ? 'steam' : reflect ? 'warmWindow' : glint ? (dark ? 'moon' : 'gold') : ice ? 'glass' : 'water',
+        0.48 + k * 0.48,
       )
     } else {
-      const mat =
-        cone > 0.38
+      const beach = (ocean && lat < 0 && lat - shoreZ(X) < 4.5) || bank < 1.2
+      const wheat = w.region === 2 && dist > 3
+      let mat =
+        glow > 0.35
           ? 'warmWindow'
-          : lateral < 2.2
+          : dist < 2.3
             ? 'rock'
             : cold
               ? 'snow'
-              : season === 2
-                ? 'autumnGold'
-                : ground[k < w.blend ? w.n : w.prev]
-      const ch = k > 0.96 ? 'v' : k > 0.91 ? '"' : k > 0.78 ? ',' : k > 0.5 ? '.' : k > 0.36 ? '-' : ' '
-      g.write(i, d, ch, mat, (0.29 + k * 0.38 + cone) * clamp(1 - d / 105, 0.25, 1))
+              : beach
+                ? Math.sin(0.083 * X) > 0
+                  ? 'slate'
+                  : 'sand'
+                : w.season === 2
+                  ? 'autumnGold'
+                  : ground[k < w.blend ? w.n : w.prev]
+      let ch = beach
+        ? k > 0.75
+          ? ','
+          : k > 0.5
+            ? ':'
+            : '.'
+        : wheat
+          ? Math.sin(t * 1.8 + X * 0.41 + z * 0.8) > 0.3
+            ? '/'
+            : 'i'
+          : k > 0.94
+            ? 'v'
+            : k > 0.83
+              ? '"'
+              : k > 0.67
+                ? ','
+                : k > 0.42
+                  ? '.'
+                  : k > 0.23
+                    ? '-'
+                    : ':'
+      if (!w.season && !beach && dist > 2.8 && k > 0.953) {
+        ch = k > 0.98 ? '*' : 'o'
+        mat = k > 0.98 ? 'plum' : 'gold'
+      }
+      g.write(i, d, ch, mat, (0.32 + k * 0.46 + glow) * clamp(1 - d / 165, 0.4, 1))
     }
   }
   track(g, w, t, dark)
-  props(g, w, t)
+  landscape(g, w, t, sim)
+  depot(g, w, t, sim)
 }
 
 function track(g, w, t, dark) {
   const at = (x, y, z) => [x, w.y(x) + y, w.z(x) + z]
   const line = (a, b, m, l = 0.8, ch = '', id = 6) => g.seg3D(a, b, ch, m, l, id)
-  for (let x = -84; x < 90; x += 3)
-    for (const side of [-1, 1]) {
-      const m = dark && x > 5 && x < 27 ? 'warmWindow' : 'railSteel'
-      line(at(x, 0.06, side), at(x + 3, 0.06, side), m, 1)
-      if (w.bridge) {
-        line(at(x, -0.6, side * 1.4), at(x + 3, -0.6, side * 1.4), 'iron')
-        const u = x - (w.pos % 3)
-        line(at(u, 0, side * 1.4), at(u, -9, side * 1.4), 'wood', 0.9, '|', 5)
-        line(at(u, -6, side * 1.4), at(u + 3, 0, side * 1.4), 'wood')
-        line(at(u, 0, side * 1.4), at(u + 3, -6, side * 1.4), 'wood')
+  for (let x = -150; x < 170; ) {
+    const end = Math.min(170, x + (Math.abs(x) > 60 ? 10 : 3))
+    for (const side of [-1, 1])
+      line(
+        at(x, 0.06, side),
+        at(end, 0.06, side),
+        dark && x > 5 && x < 27 ? 'warmWindow' : 'railSteel',
+        1 - 0.69 * smooth((Math.abs(x) - 60) / 110),
+      )
+    x = end
+  }
+  const start = w.span.start - w.pos,
+    end = w.span.end - w.pos
+  if (start < 170 && end > -150) {
+    const steel = w.region !== 3 && w.region !== 5
+    for (const edge of [start, end]) {
+      const { at: p, axes } = pose(w, edge)
+      const sign = edge === start ? 1 : -1
+      g.box(p(0, -2.7, 0), [1.4, 2.56, 2.3], axes, 'rock', {
+        id: 5,
+        pattern: (_, u, v) => (Math.abs(v % 0.6) < 0.09 ? mortar : null),
+      })
+      for (const side of [-1, 1])
+        g.wedge(p(sign * 3, -2.7, side * 2), [3, 2.6, 0.31], axes, 'slate', sign, { id: 5 })
+    }
+    for (let x = start; x < end; x += 6) {
+      const b = Math.min(x + 6, end)
+      for (const side of [-1, 1]) {
+        const z = side * 1.52,
+          m = steel ? 'iron' : 'wood'
+        line(at(x, -0.54, z), at(b, -0.54, z), 'iron', 1)
+        line(at(x, 0.16, z), at(b, 0.16, z), 'wood')
+        line(at(x, -0.4, z), at(x, -w.cut, z), m, 1)
+        line(at(x, -0.4, z), at(b, -w.cut + 0.4, z), m)
+        line(at(b, -0.4, z), at(x, -w.cut + 0.4, z), m)
+        if (steel) {
+          line(at(x, 2.7, z), at(b, 2.7, z), 'iron')
+          line(at(x, 0.1, z), at(b, 2.7, z), 'railSteel')
+          line(at(b, 0.1, z), at(x, 2.7, z), 'iron')
+        }
       }
     }
+  }
+  if (w.bore) {
+    const a = w.bore.start - w.pos,
+      b = w.bore.end - w.pos
+    if (a < 160 && b > -160) {
+      for (const edge of [a, b]) {
+        const { at: p, axes } = pose(w, edge)
+        for (const side of [-1, 1]) g.box(p(0, 2.2, side * 4.5), [1, 2.56, 1.3], axes, 'rock', { id: 5 })
+        for (let j = 0; j <= 14; j++) {
+          const theta = (j * Math.PI) / 14
+          g.box(
+            p(0, 4 + 3.98 * Math.sin(theta), 3.98 * Math.cos(theta)),
+            [1, 0.71, 0.78],
+            axes,
+            j % 2 ? 'rock' : 'slate',
+            { id: 5 },
+          )
+        }
+      }
+      for (let x = a; x < b; x += 6) {
+        const { at: p, axes } = pose(w, x + 3)
+        for (const k of [-1, 1])
+          if (g.eye[2] * k < 3 || Math.abs(w.pos + g.eye[0] - w.bore.center) > 54)
+            g.box(p(0, 3.4, 4.1 * k), [3.1, 3.8, 0.85], axes, 'coal', { id: 5, pattern: ribs })
+        g.box(p(0, 8, 0), [3.12, 1.25, 4.8], axes, 'slate', { id: 5, pattern: ribs })
+        g.point(...p(0, 4, -3.2), '*', 'warmWindow', 0.91, 5)
+      }
+    }
+  }
   for (let x = -60 - (w.pos % 0.89); x < 65; x += 0.89)
     line(at(x, -0.08, -1.55), at(x, -0.08, 1.55), dark && x > 5 && x < 23 ? 'brass' : 'wood', 0.65)
-  if (w.tunnel) return
+
   for (let x = -80 - (w.pos % 20); x < 90; x += 20) {
+    if (Math.abs(x - w.stopX) < 23 || inBore(w, x)) continue
     line(at(x, 0, -5), at(x, 6.2, -5), 'wood', 0.73, '|', 5)
     line(at(x, 5.6, -6), at(x, 5.6, -4), 'wood')
     for (let k = 0; k < 5; k++)
@@ -299,123 +582,17 @@ function track(g, w, t, dark) {
     }
   }
   for (let x = -40 - (w.pos % 40); x < 55; x += 40) {
+    if (Math.abs(x - w.stopX) < 20) continue
     line(at(x, 0, 2), at(x, 0.8, 2), 'wood')
     g.point(...at(x, 0.83, 2), '#', 'paper', 0.85, 5)
   }
 }
-const foliage = [
-  lobe(0, 0, 0, 1, 1.35, 1),
-  lobe(0.7, -0.3, 0, 0.8, 0.78, 0.7),
-  lobe(-0.7, -0.22, 0, 0.75, 0.97, 0.75),
-]
-const pane = { mat: 'warmWindow', ch: '#', light: 1 },
-  plank = { ch: '|' }
-// A station sign is text in world space. Keep each letter depth-tested so
-// passing cars and telegraph poles can obscure it, just like the depot itself.
-function sign(g, at, label) {
-  const point = new Float64Array(3)
-  if (g.project(...at, point) < 0.1 || point[2] > 42) return
-  const x = Math.round(point[0] - label.length / 2),
-    y = Math.floor(point[1])
-  if (x < 0 || x + label.length > g.cols) return
-  for (let j = 0; j < label.length; j++) g.write(g.idx(x + j, y), point[2], label[j], 'ivory', 1, 5)
-}
-function props(g, w, t) {
-  if (w.tunnel) return
-  const { region: r, season } = w
-  const wall = {
-    id: 5,
-    pattern: (f, u, v) => (f === 2 && Math.abs(v) < 0.7 && Math.cos(u * 2.4) > 0.12 ? pane : plank),
-  }
-  const at = (x, h, z) => [x, w.y(x) + h, w.z(x) + z]
-  const line = (a, b, m = 'wood', id = 5) => g.seg3D(a, b, '', m, 0.91, id)
-  if (Math.abs(w.depot) < 64) {
-    const d = w.depot - 9,
-      { at: p, axes: a, vertical } = pose(w, d)
-    g.box(p(0, 0, -4), [12, 0.19, 2], a, 'wood', { id: 5 })
-    g.box(p(0, 1.8, -5), [4.8, 1.7, 1.55], a, 'wood', wall)
-    for (const k of [-1, 1])
-      g.wedge(p(0, 4.04, -5 + k * 1.01), [5.6, 0.75, 1.04], a, 'crimson', 2 * k, { id: 5 })
-    g.cylinder(p(-8, 4, -6), 1.5, 1.4, vertical, 'wood', wall)
-    for (const k of [-1, 1]) line(p(-8 + k, 0, -5), p(-8 + k, 3, -5))
-    g.box(p(2, 4.8, -5), [0.38, 1, 0.4], a, 'rock', { id: 5 })
-    sign(g, p(1.45, 3.1, -3.32), names[w.station].toUpperCase())
-    line(p(5, 0, -2.6), p(5, 3.6, -2.6))
-    g.oval(p(5, 3.6, -2.6), [0.2, 0.28, 0.2], a, 'warmWindow', 0.4, 5)
-  }
 
-  if (Math.abs(w.overlook) < 45) {
-    const { axes, at: p } = pose(w, w.overlook)
-    g.box(p(0, 0.04, 5), [7, 0.16, 2.2], axes, 'wood', { id: 5 })
-    for (let j = -6; j <= 6; j += 2) line(p(j, 0, 7), p(j, 1.4, 7))
-    line(p(-6, 1.4, 7), p(6, 1.4, 7), 'brass')
-    g.cylinder(p(2, 0.9, 6), 0.1, 0.84, UP, 'iron', { id: 5 })
-    g.cylinder(p(2, 1.76, 6), 0.22, 0.48, [axes[2], axes[0], axes[1]], 'brass', { id: 5 })
-  }
-  if (w.bridge) return
-  for (let j = -14; j <= 14; j++) {
-    const i = Math.floor(w.pos / 5) + j,
-      k = hash(i),
-      x = i * 5 - w.pos,
-      z = -(7 + hash(i, 18) * 31)
-    const h = (2 + k * 6) * (r === 5 ? 2 : 1)
-    if (Math.abs(x - w.depot + 9) < 10 || (r === 2 && k < 0.76)) continue
-    if (r === 4) {
-      g.oval(at(x, 0, z), [h * 0.55, h * 0.61, h * 0.5], AXES, 'terracotta', 0.03, 0, true)
-      if (k > 0.61) line(at(x, 0, -5), at(x, 2, -5), 'pine', 0)
-      continue
-    }
-    const m =
-      season === 3
-        ? 'snow'
-        : season === 2 && r !== 5
-          ? k > 0.5
-            ? 'autumnRed'
-            : 'autumnGold'
-          : r === 2
-            ? 'prairieGold'
-            : 'pine'
-    const p = at(x, 0, z)
-    line(p, at(x, h, z), 'wood', 0)
-    if ((r === 1 || r === 2) && k > 0.5)
-      g.organic(at(x, h * 0.68, z), AXES, h * 0.28, [-1.6, -1.5, -1.4, 1.6, 1.5, 1.4], foliage, m, 0)
-    else
-      for (let u = 0; u < 12; u++) {
-        const dy = h * (1 - u * 0.065),
-          width = h * (u + 1) * 0.021
-        g.seg3D(at(x - width, dy, z), at(x + width, dy, z), u % 2 ? '^' : 'A', m, 0.8 - u * 0.033, 0)
-      }
-  }
-  const spacing = w.calm ? 1 : 2
-  const x = (Math.round((w.mile - 0.06) / spacing) * spacing + 0.06 - w.mile) * 160 * w.dir
-  if (Math.abs(x) > 56) return
-  const p = (a, h, z = 0) => at(x + a, h, -9 + z)
-  if (r === 0 || r === 6) {
-    g.cylinder(p(0, 2.5), 0.93, 3.6, UP, 'paper', { id: 9 })
-    g.cylinder(p(0, 4.1), 0.96, 0.41, UP, 'crimson', { id: 9 })
-    g.cylinder(p(0, 6.45), 0.65, 0.42, UP, 'headlight', { id: 9, light: 0.75 + 0.25 * Math.sin(3 * t) })
-    g.cylinder(p(0, 7), 1.08, 0.2, UP, 'crimson', { id: 9 })
-    g.point(...p(2, Math.max(-1, Math.sin(t * 3) * 1.3 - 1)), '>', 'silver', 1, 9)
-  } else if (r === 2) {
-    g.box(p(4, 1.4), [2, 1.55, 1.5], AXES, 'crimson', { id: 9 })
-    g.cylinder(p(7, 2), 0.95, 2.3, UP, 'silver', { id: 9 })
-    line(p(0, 0), p(0, 5), 'wood', 9)
-    for (let j = 0; j < 4; j++)
-      line(p(0, 5), p(1.4 * Math.cos(t + j * 1.57), 5 + 1.4 * Math.sin(t + j * 1.57)), 'paper', 9)
-  } else if (r === 4) {
-    for (const k of [-1, 1]) g.oval(p(3 * k, 1), [1.6, 5, 2], AXES, 'terracotta', 0, 9, true)
-    g.oval(p(0, 4.4), [4.5, 1.5, 1.8], AXES, 'terracotta', 0, 9, true)
-  } else if (r === 5) {
-    g.cylinder(p(0, 5), 1.4, 6, UP, 'wood', { id: 9 })
-    g.organic(p(0, 11), AXES, 3, [-2, -2, -2, 2, 2, 2], foliage, 'pine', 9)
-  } else if (r === 3) {
-    for (let k of [-1, 1]) line(p(0, 6), p(2 * k, 6 + 0.6 * Math.sin(t * 3)), 'paper', 9)
-  }
-  if (r === 1 || r === 2)
-    for (let n = -4; n < 0; n += 2) {
-      const m = r === 1 ? 'wood' : 'coal'
-      g.oval(p(n, 1, 4), [0.77, r === 1 ? 0.36 : 0.62, 0.43], AXES, m, 0.1, 9)
-      g.oval(p(n + 0.69, 1.36, 4), [0.27, 0.38, 0.24], AXES, m, 0.1, 9)
-      for (const k of [-1, 1]) line(p(n + 0.47 * k, 1, 4), p(n + 0.51 * k, 0, 4), m, 9)
-    }
+const mortar = { ch: '─', mat: 'coal' },
+  rib = { ch: '|', mat: 'wood' }
+function ribs(_, u) {
+  return Math.abs(u) > 2.75 ? rib : null
+}
+export function inBore(w, x) {
+  return w.bore && x + w.pos > w.bore.start && x + w.pos < w.bore.end
 }

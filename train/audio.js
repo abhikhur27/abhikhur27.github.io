@@ -102,11 +102,11 @@ export class TrainAudio {
   }
   whistle(id, w, seconds = 0, delay = 0) {
     if (!this.ctx) return
-    const long = w.tunnel || w.region === 3 || w.region === 4
+    const long = w.inside || w.region === 3 || w.region === 4
     const now = this.ctx.currentTime
     this.echo.delayTime.setTargetAtTime(long ? 0.38 : 0.16, now, 0.08)
     this.feedback.gain.setTargetAtTime(long ? 0.49 : 0.14, now, 0.06)
-    if (!seconds && !w.tunnel)
+    if (!seconds && !w.inside)
       for (let i = 0; i < 3; i++) {
         const chirp = this.voice(2050 + i * 140, 0.12, 0.014, 'sine', 0.25 + i * 0.16)
         if (chirp) chirp.frequency.exponentialRampToValueAtTime(3000, now + 0.35 + i * 0.16)
@@ -156,7 +156,7 @@ export class TrainAudio {
     this.voice(2800, 1.3, 0.22, 'highpass')
   }
   inhale() {
-    for (let j = 0; j < 9; j++) this.voice(6000, 0.053, 0.026, 'highpass', j * 0.08)
+    for (let j = 0; j < 9; j++) this.voice(5300 + Math.random() * 1600, 0.053, 0.026, 'bandpass', j * 0.08)
   }
   breath() {
     this.voice(620, 1.6, 0.15, 'lowpass', 0, this.master, 0.21)
@@ -172,8 +172,8 @@ export class TrainAudio {
     if (joint !== this.lastClack) {
       this.lastClack = joint
       for (const d of [0, 0.062 + 0.003 * s.cars.length])
-        this.voice(1850, 0.095, 0.14, 'bandpass', d, this.master, 0.002, w.tunnel)
-      if (w.bridge) this.voice(95, 0.32, 0.18, 'lowpass')
+        this.voice(1850, 0.095, 0.14, 'bandpass', d, this.master, 0.002, w.inside)
+      if (w.onDeck) this.voice(95, 0.32, 0.18, 'lowpass')
     }
     if (t >= this.ambient) {
       this.ambient = t + 1.55

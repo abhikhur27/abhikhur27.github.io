@@ -1,7 +1,9 @@
 import { clamp } from './renderer.js'
-import { parts, engines, cars, prices, tools, seasons, times } from './progression.js'
-import { regions, nextStop, stations, direction, seasonOf, route } from './continent.js'
-import { notches, contract, reward } from './sim.js'
+import { seasons, times, cars } from './progression.js'
+import { regions, nextStop, seasonOf, route, places } from './continent.js'
+import { canWalk, notches, contract, reward } from './sim.js'
+import { goal, drawMap, pick, tally } from './atlas.js'
+import { yard } from './yard.js'
 
 // Five-row cast lettering. The shadow and polished edge use the same glyph
 // atlas as the engine so the sign stays registered even at fractional DPR.
@@ -46,6 +48,7 @@ export class Interface {
   constructor(g) {
     this.g = g
     this.hits = []
+    this.destination = 0
     this.hover = ''
     this.focus = 0
     this.panel = ''
@@ -116,6 +119,7 @@ export class Interface {
     this.h = g.rows - this.y - g.safeBottom
     this.c = this.x + Math.floor(this.w / 2)
     this.unit = app.touch ? Math.ceil(44 / g.dy) : 3
+    if (app.mode === 'FIRST_PERSON' && app.sim.montage != null && app.sim.montage < 1) return
     if (app.mode === 'INTRO') {
       this.center(this.c, this.y + this.h - 3, '[ Skip arrival ]', 'ivory')
       return
@@ -123,12 +127,14 @@ export class Interface {
     if (!this.panel) {
       if (!app.zen) this.hud(app)
     } else if (this.panel === 'menu') this.menu(app)
+    else if (this.panel === 'yard') yard(this, app, s)
+    else if (this.panel === 'map') drawMap(this, app, s)
     else this.drawer(app, s)
-    if (app.notice && app.until > app.t && !app.zen) {
+    if (this.panel !== 'yard' && app.notice && app.until > app.t && !app.zen) {
       const label = app.notice.slice(0, this.w - 4)
       this.center(
         this.c,
-        this.y + this.h - (this.panel ? 2 : this.unit * 2 + 6),
+        this.y + this.h - (this.panel ? this.unit + 2 : (this.w >= 163 ? 1 : 2) * this.unit + 6),
         ' ' + label + ' ',
         'signalGreen',
       )
@@ -147,7 +153,7 @@ export class Interface {
       y = this.y + Math.max(1, Math.floor(h * 0.043))
     const tall = h > 62
     const big = wide && tall
-    const height = 4 + 6 + (stack ? 6 : 0) + (big ? 6 : 1) + u + (app.hasSave ? 2 : 0) + (tall ? 2 : 0)
+    const height = 6 + 6 + (stack ? 6 : 0) + (big ? 6 : 1) + u + (app.hasSave ? 2 : 0) + (tall ? 2 : 0)
     this.box(x, y, width, height, 'gold')
     let r = y + 1 + (tall ? 1 : 0)
     if (big) {
@@ -161,9 +167,11 @@ export class Interface {
       r += 6
       logo(g, c, r, 'GAME', 1, app.t, s.reduced)
     } else logo(g, c, r, 'TRAIN GAME', scale, app.t, s.reduced)
-    r += 6
-    this.center(c, r++, 'transcontinental ascii railway', 'cyan')
-    if (tall) r++
+    r += 7
+    this.center(c, r++, ('Journey Goals · ' + s.heritage + ' Heritage').slice(0, width - 2), 'gold')
+    this.center(c, r++, tally(s).slice(0, width - 2), 'cyan')
+    if (tall)
+      this.center(c, r++, (app.hasSave ? goal(s) : 'Ride 3,000 mi or explore the map').slice(0, width - 2))
     const money = app.receipt ? ' +$' + Math.floor(app.receipt.cash) : ''
     if (app.hasSave) {
       this.center(
@@ -174,102 +182,167 @@ export class Interface {
       )
       r++
     }
-    const items = app.hasSave
-      ? [
-          [width >= 66 ? 'Resume Journey' : 'Resume', 'resume', true],
-          [width >= 66 ? 'New Journey' : 'New', 'reset'],
-          ['Settings', 'settings'],
-          ['Controls', 'help'],
-        ]
-      : [
-          ['Play', 'play', true],
-          ['Settings', 'settings'],
-          ['Controls', 'help'],
-        ]
-    this.group(x + 1, r, width - 2, items)
+    this.group(x + 1, r, width - 2, [
+      [
+        app.hasSave ? (width >= 66 ? 'Resume Journey' : 'Resume') : 'Play',
+        app.hasSave ? 'resume' : 'play',
+        true,
+      ],
+      ['USA Map', 'map'],
+      ['Settings', 'settings'],
+      ['Controls', 'help'],
+    ])
   }
 
+  pick(x, y) {
+    pick(this, x, y)
+  }
   hud(app) {
-    const { x, y, w, h, c, unit: u, g } = this,
-      s = app.sim.s,
-      m = app.mode === 'FIRST_PERSON',
-      r = y + h - 2 * u - 1
+    const { g, x, y, w, h, c, unit: u } = this
+    const { sim, walker: foot, touch } = app,
+      s = sim.s,
+      world = app.world
+    const label = (key, txt) => (touch ? txt : key + ' ' + txt)
+    if (app.mode === 'FIRST_PERSON') {
+      if (sim.montage != null && sim.montage < 1) return
+      const spot = places[s.miles / 75].name
+      const r = y + h - u - 1
+      if (foot.seated) {
+        const done = sim.montage === 1
+        this.box(x, r - 2, w, u + 3, 'gold')
+        if (done) {
+          this.center(c, r - 1, 'Postcard saved · Calm +20%', 'gold')
+          this.button(x + 1, r, w - 2, u, 'Return to Train', 'out', true)
+        } else {
+          this.center(c, r - 1, spot + ' · ' + (6 - sim.drags) + ' left', 'gold')
+          this.group(x + 1, r, w - 2, [
+            [label('C', 'SMOKE'), 'smoke', !!sim.drag],
+            [label('E', 'Stand Up'), 'out'],
+          ])
+        }
+        return
+      }
+      const cue = touch ? 'Left stick walk · Drag look · Tap bench' : 'WASD Walk · Drag Look · E Sit / Board'
+      this.center(c, y + 1, ' ' + (foot.guide ? 'Walking to ' + spot : cue).slice(0, w - 2) + ' ', 'gold')
+      if (foot.guide) return
+      const sw = touch ? Math.ceil(93 / g.dx) : 0,
+        sh = touch ? Math.ceil(93 / g.dy) : 0
+      if (touch) {
+        const top = y + h - sh
+        this.box(x, top, sw, sh, 'gold')
+        g.text(x, top, '╭' + '─'.repeat(sw - 2) + '╮', 'gold')
+        g.text(x, top + sh - 1, '╰' + '─'.repeat(sw - 2) + '╯', 'gold')
+        this.center(x + Math.floor(sw / 2), top + 1, '↑', 'cyan')
+        this.center(x + Math.floor(sw / 2), top + sh - 2, '↓', 'cyan')
+        g.text(x + 1, top + Math.floor(sh / 2), '←', 'cyan')
+        g.text(x + sw - 2, top + Math.floor(sh / 2), '→', 'cyan')
+        g.text(
+          x + Math.floor(sw * (0.5 + foot.stickX * 0.31)),
+          top + Math.floor(sh * (0.5 + foot.stickY * 0.31)),
+          '●',
+          'ivory',
+        )
+        this.hits.push({ x, y: top, w: sw, h: sh, label: 'Walk', action: 'stick' })
+      }
+      this.box(x + sw, r - 1, w - sw, u + 2)
+      this.group(x + sw + 1, r, w - sw - 2, [
+        foot.near ? [label('E', 'Sit Down'), 'out', true] : ['Walk to Vista', 'guide', true],
+        [!touch && !foot.near ? 'E Board' : 'Board', 'out:board'],
+        ['Map', 'map'],
+      ])
+      return
+    }
     const hour =
       String(Math.floor(s.hour)).padStart(2, '0') +
       ':' +
       String(Math.floor((s.hour % 1) * 60)).padStart(2, '0')
+    const next = nextStop(s, 75),
+      place = places[next / 75],
+      remaining = Math.abs(next - s.miles)
+    const distance = remaining < 1 ? remaining.toFixed(2) : Math.ceil(remaining)
+    const where = regions[world.region] + ' · mi ' + Math.floor(s.miles)
+    const soon = remaining <= 2,
+      stop = canWalk(s)
+    const arrival = place.name + ' in ' + distance + ' mi'
+    const money = '$' + Math.floor(s.cash)
+    const clock = hour + ' · ' + seasons[world.season] + ' ' + world.weather
+    const toolW = Math.max(16, Math.ceil(44 / g.dx) * 2)
+    const wide = w >= 163
+    const r = y + h - (wide ? 1 : 2) * u - 1
     this.box(x, y, w, u + 2)
-    const info = regions[app.world.region] + ' · ' + s.miles.toFixed(1) + ' mi'
-    g.text(
-      x + 2,
-      y + 1 + Math.floor(u / 2),
-      info.slice(0, w - 4 - Math.max(16, 2 * Math.ceil(44 / g.dx))) +
-        (w > 105 ? (direction(s) > 0 ? '    Westbound' : '    Eastbound') : '') +
-        (w > 80 ? '    ' + hour + '    ' + seasons[app.world.season] + '    ' + app.world.weather : ''),
-      'ivory',
-    )
-    const toolsWidth = Math.max(16, 2 * Math.ceil(44 / g.dx))
-    this.group(x + w - toolsWidth - 1, y + 1, toolsWidth, [
-      ['Z', 'zen'],
+    const row = y + 1 + Math.floor(u / 2)
+    if (wide) {
+      g.text(x + 2, row, where + '/3000   ' + arrival + '    ' + clock + '    ' + money)
+      g.text(x + w - toolW - 49, row, ('Goal · ' + goal(s)).slice(0, 46), 'gold')
+    } else {
+      const content = w - toolW - 4
+      g.text(x + 2, row - 1, (where + '  ' + money).slice(0, content))
+      g.text(x + 2, row, (w >= 65 ? arrival : distance + ' mi to next stop').slice(0, content), 'cyan')
+      g.text(x + 2, row + 1, clock.slice(0, content))
+      this.center(c, y + u + 2, ' ' + ('Goal · ' + goal(s)).slice(0, w - 2) + ' ', 'gold')
+    }
+    this.group(x + w - toolW - 1, y + 1, toolW, [
+      ['ZEN', 'zen'],
       ['FS', 'fs'],
     ])
-
-    this.box(x, r - 3, w, 2 * u + 4)
-    const detail = m
-      ? 'On foot'
-      : Math.round(s.speed) +
-        ' mph · ' +
-        (s.dwell ? 'Boarding' : notches[s.notch]) +
-        ' · ' +
-        Math.round(s.pressure) +
-        ' psi'
-    this.center(
-      c,
-      r - 2,
-      detail +
-        ' · $' +
-        Math.floor(s.cash) +
-        (w > 94
-          ? '   ' +
-            cameraNames[app.camera] +
-            '   Coal ' +
-            Math.round(s.coal) +
-            '%   Water ' +
-            Math.round(s.water) +
-            '%'
-          : ''),
-      'gold',
-    )
-    g.text(x + 1, r - 1, '─'.repeat(w - 2), 'cyan', 0.6)
-    const first = m
-      ? [
-          ['Smoke', 'smoke'],
-          ['< Step', 'left'],
-          ['Step >', 'right'],
-          ['Return', 'out', true],
-        ]
-      : [
-          ['Whistle', 'whistle'],
-          ['Stoke', 'fire'],
-          ['Speed', 'speed'],
-          [s.notch ? 'Stop' : 'Step out', 'out', !s.notch],
-        ]
-    const second = m
-      ? [
-          ['Postcard', 'card'],
-          ['Log', 'log'],
-          ['Menu', 'menu'],
-        ]
-      : [
-          ['Yard', 'yard'],
-          ['Map', 'map'],
-          ['Cam', 'camera'],
-          ['Log', 'log'],
-          ['Menu', 'menu'],
-        ]
-    this.group(x + 1, r, w - 2, first)
-    this.group(x + 1, r + u, w - 2, second)
+    const first = [
+      [label('Space', 'Whistle'), 'whistle'],
+      [label('F', 'Stoke'), 'fire'],
+      [label('W/S', 'Speed'), 'speed'],
+    ]
+    const second = [
+      [label('Y', 'Yard'), 'yard'],
+      [label('T', 'Map'), 'map'],
+      [label('V', 'Cam'), 'camera'],
+      [label('J', w < 56 ? 'Log' : 'Journal'), 'log'],
+      [label('Esc', 'Menu'), 'menu'],
+    ]
+    if (stop) first.push([label('E', 'Step Out'), 'out', true])
+    else if (soon)
+      first.push([
+        w < 68 ? 'Stop here' : label('E', place.scenic ? 'Stop at Overlook' : 'Stop at Station'),
+        'out',
+        true,
+      ])
+    else if (s.notch) first.push(['Brake', 'brake'])
+    else if (!s.speed) first.push(['Depart', 'speed', true])
+    this.box(x, r - 3, w, (wide ? 1 : 2) * u + 4)
+    let info =
+      '[' +
+      '■'.repeat(s.notch) +
+      '□'.repeat(3 - s.notch) +
+      '] ' +
+      (s.dwell ? 'Boarding' : notches[s.notch]) +
+      ' ' +
+      Math.round(s.speed) +
+      ' mph · ' +
+      Math.round(s.pressure) +
+      ' psi'
+    if (w >= 93)
+      info +=
+        '     ' +
+        cameraNames[app.camera] +
+        '   Coal ' +
+        Math.round(s.coal) +
+        '%   Water ' +
+        Math.round(s.water) +
+        '%'
+    this.center(c, r - 2, info, 'gold')
+    g.text(x + 1, r - 1, '─'.repeat(w - 2), 'cyan', 0.65)
+    if (wide) this.group(x + 1, r, w - 2, first.concat(second))
+    else {
+      this.group(x + 1, r, w - 2, first)
+      this.group(x + 1, r + u, w - 2, second)
+    }
+    const crossing = (s.miles - 6) / 15
+    const tip = soon
+      ? 'Approaching ' + place.name + ' · Stop to step out'
+      : Math.abs(crossing - Math.round(crossing)) < 0.05
+        ? 'Hold Space / Whistle at crossings for +$28'
+        : ''
+    if (tip && app.until <= app.t) this.center(c, r - 5, ' ' + tip.slice(0, w - 2) + ' ', 'gold')
   }
+
   drawer(app, s) {
     const { w, h, unit: u, panel: p, g } = this
     const rows = [],
@@ -285,14 +358,27 @@ export class Interface {
         ['Sky speed: ' + times[s.skySpeed], 'sky'],
         ['Reduced motion: ' + (s.reduced ? 'on' : 'off'), 'reduce'],
         ['Fullscreen', 'fs'],
+        ['New Journey', 'reset'],
+      )
+    } else if (p === 'options') {
+      title = 'JOURNEY GOALS'
+      const job = s.contract || contract(s)
+      lines.push(tally(s), goal(s))
+      rows.push(
+        ['Stations: ' + (s.stops ? 'on' : 'off'), 'stops'],
+        ['Views: ' + (s.views ? 'on' : 'off'), 'views'],
+        ['Season: ' + seasons[seasonOf(s)], 'season'],
+        [s.contract ? 'Cancel delivery' : 'Take ' + cars[job.car] + ' +$' + reward(job.car), 'job'],
       )
     } else if (p === 'help') {
       title = 'CONTROLS'
       lines.push(
         'W S   Change throttle',
         'F     Stoke   Space  Whistle',
-        'E     Stop, step out or return',
-        'C     Smoke   A D    Walk',
+        'E     Request stop or step out',
+        'WASD  Walk · E sit or board',
+        'C     Smoke while seated',
+        'T     Map · ← → select a stop',
         'Drag or arrows to look around',
         'Scroll or pinch to zoom',
         '1-4   Camera   V   Next view',
@@ -305,66 +391,7 @@ export class Interface {
         'Tap a landmark for a stamp.',
         'Whistle at crossings for tips.',
       )
-    } else if (p === 'yard') {
-      const tabs = ['Engines', 'Fittings', 'Workshop', 'Cars', 'Consist']
-      title = 'RAIL YARD   $' + Math.floor(s.cash)
-      buttons.push(['<', 'tab:-1'], [tabs[this.tab], 'tab:1'], ['>', 'tab:1'])
-      if (!this.tab)
-        engines.forEach(([name, cost], i) =>
-          rows.push([
-            name + (i === s.engine ? ' *' : s.engines.includes(i) ? '' : ' $' + cost),
-            'engine:' + i,
-          ]),
-        )
-      if (this.tab === 1)
-        for (const k of Object.keys(parts).slice(1))
-          rows.push([k + ': ' + parts[k][s[k]] + ' >', 'part:' + k])
-      if (this.tab === 2)
-        tools.forEach((name, i) =>
-          rows.push([
-            name + ' ' + s.levels[i] + (s.levels[i] === 4 ? ' MAX' : ' $' + 100 * (1 + s.levels[i]) ** 2),
-            'level:' + i,
-          ]),
-        )
-      if (this.tab === 3)
-        cars.forEach((name, i) =>
-          rows.push([
-            (s.cars.includes(i) ? '- ' : '+ ') + name + (s.owned.includes(i) ? '' : ' $' + prices[i]),
-            'car:' + i,
-          ]),
-        )
-      if (this.tab === 4) {
-        lines.push('Select a car to move it forward.')
-        s.cars.forEach((id, i) => rows.push([i + 1 + '. ' + cars[id], 'move:' + i]))
-        if (!s.cars.length) lines.push('Attach a car in Cars.')
-      }
-    } else if (p === 'map') {
-      title = 'COAST TO COAST'
-      const wld = app.world,
-        job = s.contract || contract(s)
-      const map = '━'.repeat(28).split('')
-      for (const k of [4, 5, 14, 15, 16, 22, 24]) map[k] = '▲'
-      map[Math.round((s.miles / 3000) * 27)] = '●'
-      lines.push(
-        'ATL ' + map.join('') + ' PAC',
-        regions[wld.region] + ' · ' + Math.floor(s.miles) + ' mi',
-        wld.elevation + ' ft · ' + wld.weather + ' · ' + seasons[wld.season],
-        'Next: ' + stations[nextStop(s) / 150].name,
-        'Overlook: mi ' +
-          clamp(
-            75 +
-              150 * (direction(s) > 0 ? Math.floor((s.miles + 75) / 150) : Math.ceil((s.miles - 225) / 150)),
-            75,
-            2925,
-          ),
-        (s.contract ? 'On board: ' : 'Job: ') + cars[job.car] + ' to mi ' + job.to + ' +$' + reward(job.car),
-      )
-      rows.push(
-        ['Station stops: ' + (s.stops ? 'on' : 'off'), 'stops'],
-        ['Scenic stops: ' + (s.views ? 'on' : 'off'), 'views'],
-        [s.contract ? 'Cancel job' : 'Accept job', 'job'],
-      )
-      if (s.legs) rows.push(['Free roam: next station', 'roam'])
+      if (h < u + lines.length + 4) lines.splice(11, lines.length - 11)
     } else if (p === 'log') {
       title = "CONDUCTOR'S JOURNAL"
       const cards = s.cards,
@@ -406,9 +433,10 @@ export class Interface {
       rows.push(['Continue', 'close'])
     }
 
-    const split = (p === 'log' && w >= 38) || (w >= 96 && p !== 'yard' && rows.length > 4)
+    const split =
+      ((p === 'log' || p === 'options') && w >= 38) || (w >= 96 && p !== 'yard' && rows.length > 4)
     const width = Math.min(w - 2, split ? 76 : 44)
-    const x = w >= 96 && p === 'yard' ? this.x + 1 : this.c - Math.floor(width / 2)
+    const x = this.c - Math.floor(width / 2)
     const c = x + Math.floor(width / 2),
       spacing = lines.length * 2 + 4 + u * (rows.length + 1) <= h - 3 ? 2 : 1
     const fixed = 4 + lines.length * spacing + (buttons.length ? u : 0) + u
@@ -421,7 +449,7 @@ export class Interface {
       p === 'log' ? rows.length : (this.page + 1) * capacity,
     )
     const height = fixed + Math.ceil(shown.length / cols) * u
-    const y = this.y + (p === 'yard' && w < 96 ? 1 : Math.max(0, Math.floor((h - height - 2) / 2)))
+    const y = this.y + Math.max(0, Math.floor((h - height - 2) / 2))
     this.box(x, y, width, height)
     this.center(c, y + 1, title, 'gold')
     let r = y + 3
@@ -447,7 +475,7 @@ export class Interface {
             ['< Page', 'prev'],
             ['Page >', 'next'],
           ]
-        : [['Back', 'close']],
+        : [[app.touch ? 'Back' : 'Back · Esc', 'close']],
     )
   }
 }

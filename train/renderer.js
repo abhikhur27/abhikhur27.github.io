@@ -27,6 +27,7 @@ const BASE = {
   terracotta: 0xd35e38,
   snow: 0xe5f3ff,
   water: 0x459fbe,
+  sand: 0xffce91,
   wood: 0xbc8051,
   railSteel: 0xb2ccd5,
   smoke: 0xb6afbd,
@@ -58,7 +59,7 @@ Object.assign(BASE, luminous)
 const chars = [
   ...new Set(
     Array.from({ length: 95 }, (_, i) => String.fromCharCode(i + 32)).concat([
-      ...'≈┌─┐│└┘├┤┬┴┼━●○◆◇★▲▼·→←↑↓█▓▒░▄▀▌▐╱╲╭╮╯╰═╦╩╬',
+      ...'×’■□≈┌─┐│└┘├┤┬┴┼━●○◆◇★▲▼·→←↑↓█▓▒░▄▀▌▐╱╲╭╮╯╰═╦╩╬',
     ]),
   ),
 ]
@@ -85,14 +86,14 @@ export class Grid {
     this.b = new Float64Array(3)
     this.resize(true)
   }
-  resize(high) {
+  resize(high, auto = false) {
     const { width: W, height: H } = this.canvas.getBoundingClientRect(),
       mobile = W < 680
     this.W = W
     this.H = H
     const width = Math.max(
       mobile ? (high ? 6.2 : 7.8) : high ? 4.8 : 6.2,
-      W / (high ? 210 : 160),
+      W / (high ? (auto && W > 1100 ? 182 : 210) : 156),
       H / (high ? 160 : 124),
     )
     const dpr = Math.min(2, window.devicePixelRatio || 1)
@@ -395,6 +396,26 @@ export class Grid {
               ny = 1
             }
           }
+        } else if (type === 5) {
+          // Truncated to the slab, the cone has its apex at y=h and foot at -h.
+          const v = h[1] - oy,
+            taper = iy * 0.25
+          const A = dir[0] ** 2 * ix + dir[2] ** 2 * iz - dir[1] ** 2 * taper
+          const B = ox * dir[0] * ix + oz * dir[2] * iz + v * dir[1] * taper
+          const C = ox * ox * ix + oz * oz * iz - v * v * taper
+          if ((A * t + 2 * B) * t + C > 0) {
+            const D = B * B - A * C
+            if (D < 0) continue
+            const hit = Math.abs(A) < 1e-10 ? -C / (2 * B) : (-B - Math.sqrt(D)) / A
+            if (!(hit >= t && hit <= far)) continue
+            t = hit
+            x = ox + t * dir[0]
+            y = oy + t * dir[1]
+            z = oz + t * dir[2]
+            nx = x * ix
+            ny = (h[1] - y) * taper
+            nz = z * iz
+          }
         } else if (type === 2) {
           const side = slope < 0 ? -1 : 1,
             k = Math.abs(slope) === 2 ? 2 : 0
@@ -451,6 +472,12 @@ export class Grid {
           )
         let mat = material,
           ch = opts.ch
+        if (type === 5) {
+          const k = (i * 73 + row * 115) % 97
+          ch = ny <= 0 ? ':' : k < 23 ? (nx > 0 ? '\\' : '/') : k < 44 ? '^' : k < 70 ? 't' : 'f'
+          if (opts.frost && ny > 0 && k > 35) mat = 'snow'
+          l *= 0.68 + k * 0.0039
+        }
         if (opts.pattern) {
           const detail = opts.pattern(axis, axis === 0 ? z : x, axis === 1 ? z : y, normal, x, y, z)
           if (detail === false) continue

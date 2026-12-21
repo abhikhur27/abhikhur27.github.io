@@ -45,12 +45,13 @@ export function sky(g, w, t, reduced) {
         l,
       )
     }
-  const az = -0.55 * Math.cos(((w.hour - 6) * TAU) / 24)
+  const az = w.sunset != null ? -0.31 : -0.55 * Math.cos(((w.hour - 6) * TAU) / 24)
   const sx = Math.sin(az),
     sz = -Math.cos(az)
-  const sunY = Math.abs(alt) * 0.66 + 0.045
-  const disc = night > 0.48 ? 'moon' : 'starGold'
-  const wind = t * 0.025
+  const sunY =
+    w.sunset != null ? (night > 0.48 ? 0.39 : 0.49 - 1.09 * w.sunset) : Math.abs(alt) * 0.66 + 0.045
+  const disc = night > 0.48 ? 'moon' : dusk > 0.63 ? 'haze' : 'starGold'
+  const wind = t * 0.025 + (w.sunset || 0) * (reduced ? 0.33 : 2.9)
   for (let c = 0; c < g.cols; c++) {
     const scan = Math.atan2(g.rx[c], -g.rz[c]),
       a = scan * 9 + wind
@@ -77,9 +78,24 @@ export function sky(g, w, t, reduced) {
           storm ? 'ivory' : dusk > 0.48 ? 'plum' : 'mist',
           0.32 + grain * 0.47,
         )
-      } else if (w.season === 3 && night > 0.55 && h > aurora && h < aurora + 0.18 && grain > 0.4) {
-        g.write(i, 390, grain > 0.75 ? '|' : ':', 'aurora', 0.84 - (h - aurora) * 4)
-      } else if (rad < 0.22 && grain > rad * 4.6)
+      } else if (
+        w.season === 3 &&
+        w.region !== 4 &&
+        night > 0.55 &&
+        h > aurora &&
+        h < aurora + 0.18 &&
+        grain > 0.4
+      ) {
+        g.write(i, 390, grain > 0.75 ? '|' : ':', grain > 0.6 ? 'aurora' : 'cyan', 0.84 - (h - aurora) * 4)
+      } else if (dusk > 0.18 && h < 0.45 && grain > 0.05 + h * 1.69 && w.sunset != null)
+        g.write(
+          i,
+          395,
+          grain > 0.89 ? '=' : grain > 0.59 ? '-' : '.',
+          h < 0.1 ? 'ember' : h < 0.25 ? 'haze' : 'plum',
+          dusk * (1 - h),
+        )
+      else if (rad < 0.22 && grain > rad * 4.6)
         g.write(i, 413, grain > 0.69 ? ':' : '.', disc, 0.78 - rad * 2)
       else if (h < 0.23 && grain > 0.17 + h * 2.6)
         g.write(i, 430, grain > 0.83 ? '-' : '.', dusk > 0.45 ? 'haze' : 'mist', 0.25 + 0.59 * grain - h)
@@ -92,7 +108,7 @@ export function sky(g, w, t, reduced) {
         r = Math.floor(g.rows * (0.1 + star * 0.11) - i * 0.29)
       g.write(g.idx(c, r), 260, i ? '-' : '*', 'starGold', 1 - i * 0.09, 10)
     }
-  if (w.tunnel) return
+  if (w.inside) return
   if (w.weather === 'Snow' || w.weather === 'Rain' || w.weather === 'Thunder' || w.weather === 'Leaves') {
     const fast = w.weather === 'Rain' || w.weather === 'Thunder'
     for (let j = 0; j < (reduced ? 22 : 90); j++) {

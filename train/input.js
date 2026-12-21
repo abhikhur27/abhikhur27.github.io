@@ -36,6 +36,7 @@ export function bind(app, signal) {
   const listen = (target, event, handler) => target.addEventListener(event, handler, { signal })
   const cell = (e) => [e.clientX / g.dx, e.clientY / g.dy]
   const release = (action) => {
+    if (action === 'stick') app.walker.stickX = app.walker.stickY = 0
     if (action === 'whistle') app.sim.whistle(false)
     if (action === 'smoke') app.sim.breathe()
     ui.held = ''
@@ -49,6 +50,20 @@ export function bind(app, signal) {
       e.preventDefault()
       return
     }
+    if (
+      !ui.panel &&
+      app.mode === 'FIRST_PERSON' &&
+      ['a', 'd', 's', 'w', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(k)
+    ) {
+      app.walker.keys.add(k)
+      e.preventDefault()
+      return
+    }
+    if (ui.panel === 'map' && (k === 'ArrowLeft' || k === 'ArrowRight')) {
+      e.preventDefault()
+      app.act('place:' + (ui.destination + (k === 'ArrowLeft' ? 1 : -1)))
+      return
+    }
     if (ui.panel && ['Tab', 'ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'].includes(k)) {
       e.preventDefault()
       app.speak(ui.select(e.shiftKey || k === 'ArrowUp' || k === 'ArrowLeft' ? -1 : 1))
@@ -59,10 +74,11 @@ export function bind(app, signal) {
     e.preventDefault()
     if (e.repeat && !['left', 'right', 'up', 'down'].includes(action)) return
     held.set(k, action)
-    app.act(action, k)
+    app.act(action)
   })
   listen(window, 'keyup', (e) => {
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key
+    app.walker.keys.delete(k)
     release(held.get(k))
     held.delete(k)
   })
@@ -71,6 +87,10 @@ export function bind(app, signal) {
     e.preventDefault()
     if (!ui.panel) app.zoom = clamp(app.zoom * Math.exp(0.001 * e.deltaY), 0.48, 2.4)
   })
+  function stick(e, b) {
+    app.walker.stickX = clamp((e.clientX / g.dx - b.x - b.w * 0.5) / (b.w * 0.35), -1, 1)
+    app.walker.stickY = clamp((e.clientY / g.dy - b.y - b.h * 0.5) / (b.h * 0.35), -1, 1)
+  }
   let last = -1,
     dist = 0
   const span = () => {
@@ -88,7 +108,12 @@ export function bind(app, signal) {
       button = ui.hit(x, y)
     const p = { x: e.clientX, y: e.clientY, drag: false, action: button?.action }
     active.set(e.pointerId, p)
-    if (active.size === 2) {
+    if (p.action === 'stick') {
+      p.bounds = button
+      stick(e, button)
+      return
+    }
+    if (active.size === 2 && app.mode !== 'FIRST_PERSON') {
       dist = span()
       for (const q of active.values()) q.drag = true
       return
@@ -107,6 +132,10 @@ export function bind(app, signal) {
       }
       return
     }
+    if (p.action === 'stick') {
+      stick(e, p.bounds)
+      return
+    }
     const dx = e.clientX - p.x,
       dy = e.clientY - p.y
     if (!p.drag && Math.abs(dx) + Math.abs(dy) < 4) return
@@ -114,7 +143,7 @@ export function bind(app, signal) {
     p.y = e.clientY
     p.drag = true
     if (ui.panel || p.action) return
-    if (active.size === 2) {
+    if (active.size === 2 && app.mode !== 'FIRST_PERSON') {
       const d = span()
       if (d && dist) app.zoom = clamp((app.zoom * dist) / d, 0.48, 2.4)
       dist = d
@@ -132,10 +161,13 @@ export function bind(app, signal) {
       if (p.action === ui.hit(x, y)?.action && !['smoke', 'whistle'].includes(p.action)) app.act(p.action)
       return
     }
+    if (ui.panel === 'map') ui.pick(x, y)
     if (ui.panel) return
     const i = g.idx(x, y),
       id = g.ids[i]
-    if (id === 1 || id === 2) app.act('fire')
+    if (app.sim.montage != null) return
+    if (id === 11) app.act(app.walker.near ? 'out' : 'guide')
+    else if (id === 1 || id === 2) app.act('fire')
     else if (id === 9 || id === 10) app.sim.spot(id, app.world, app.t)
     else if (app.t - last < 0.4) {
       app.act('zen')
@@ -146,6 +178,7 @@ export function bind(app, signal) {
   listen(window, 'blur', () => {
     for (const a of held.values()) release(a)
     for (const p of active.values()) release(p.action)
+    app.walker.keys.clear()
     held.clear()
     active.clear()
   })

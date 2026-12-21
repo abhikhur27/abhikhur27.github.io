@@ -1,9 +1,32 @@
 import { engines } from './progression.js'
-import { route, nextStop, direction, stations, landmarks } from './continent.js'
+import { route, nextStop, direction, places, stations, landmarks } from './continent.js'
 import { clamp } from './renderer.js'
 
 export const notches = ['Stop', 'Scenic', 'Cruise', 'Express']
 export const offset = (s) => s.legs * 3000 + (s.legs % 2 ? 3000 - s.miles : s.miles)
+function visit(s) {
+  const id = s.miles / 75
+  if (!s.visited.includes(id)) s.visited.push(id)
+}
+export function canWalk(s) {
+  return s.speed === 0 && !!places[s.miles / 75]
+}
+export function jump(s, mile) {
+  if (!places[mile / 75]) return false
+  // Reverse at the buffer stop, never dispatch an arrival for a jump.
+  if ((mile === 3000 && direction(s) > 0) || (mile === 0 && direction(s) < 0)) s.legs++
+  Object.assign(s, {
+    miles: mile,
+    speed: 0,
+    dwell: 0,
+    notch: 0,
+    planned: null,
+    contract: null,
+    skipped: true,
+  })
+  visit(s)
+  return true
+}
 export function postcard(s, note, w = route(s)) {
   s.cards.unshift({
     note,
@@ -42,7 +65,7 @@ function arrive(s, w, events) {
     tip += reward(s.contract.car)
     s.contract = null
   }
-  if (s.stops || s.speed < 22 || terminus) {
+  if (!s.notch || s.stops || s.speed < 22 || terminus) {
     tip += s.cars.includes(4) ? 120 : 60
     s.coal = s.water = 100
     s.dwell = 7 - s.levels[3]
@@ -75,7 +98,7 @@ export function advance(s, dt, w, events, stoked = false) {
   s.pressure = clamp(s.pressure + ((stoked ? 100 : 74 - hill) - s.pressure) * Math.min(1, dt * 0.15), 0, 100)
   if (s.speed === 0 && speed === 0) return 0
   const dir = direction(s),
-    next = nextStop(s, s.views ? 75 : 150)
+    next = nextStop(s, s.views || s.planned != null ? 75 : 150)
   const step = Math.min(Math.abs(s.miles - next), ((speed + s.speed) * 0.5 * dt) / 1200)
   const night = s.hour >= 18 || s.hour < 6
   let fare = 1.5 + (s.cars.includes(1) ? 1 : 0) + (s.cars.includes(5) && s.notch === 1 ? 2 : 0)
@@ -85,21 +108,31 @@ export function advance(s, dt, w, events, stoked = false) {
     fare *
     step *
     (stoked ? 1.6 : 1) *
-    (s.calm > 0 && s.notch === 1 ? 1.15 : 1) *
+    (s.calm > 0 && s.notch === 1 ? 1.2 : 1) *
     (1 + s.heritage * 0.1) *
     (1 + s.levels[1] * 0.025)
   s.calm = Math.max(0, s.calm - step)
   s.coal = Math.max(0, s.coal - step * 0.37)
   s.water = Math.max(0, s.water - step * 0.49)
+  s.paidMiles += step
   s.miles += dir * step
   if (Math.abs(s.miles - next) < 1e-8) {
     s.miles = next
-    if (next % 150 === 0) arrive(s, w, events)
-    else {
+    const requested = s.planned === next
+    if (requested) {
+      s.notch = 0
+      s.planned = null
+    }
+    if (next % 150 === 0) {
+      visit(s)
+      arrive(s, w, events)
+    } else {
+      visit(s)
       s.speed = 0
       s.dwell = 10
-      postcard(s, 'Scenic overlook', w)
-      events?.('station', 'Scenic overlook')
+      const name = places[next / 75].name
+      postcard(s, name, w)
+      events?.('station', name)
     }
   }
   return step * 160
@@ -108,11 +141,11 @@ export function advance(s, dt, w, events, stoked = false) {
 export function offline(s, elapsed) {
   if (!Number.isFinite(elapsed) || elapsed < 60 || !s.notch) return null
   const seconds = Math.min(elapsed, (4 + s.levels[4] * 5) * 3600)
-  const start = offset(s),
+  const start = s.paidMiles,
     before = s.cash
   // Headless dispatch: run the same stop and revenue rules in bounded chunks.
   for (let left = seconds; left > 0; left -= 5) advance(s, Math.min(5, left), route(s))
-  return { hours: seconds / 3600, miles: offset(s) - start, cash: s.cash - before }
+  return { hours: seconds / 3600, miles: s.paidMiles - start, cash: s.cash - before }
 }
 const pool = (n) => Array.from({ length: n }, () => ({ age: 99, life: 0 }))
 export class Simulation {
@@ -133,6 +166,8 @@ export class Simulation {
     this.smoke = pool(110)
     this.birds = pool(21)
     this.sparks = pool(30)
+    this.whistleAge = 99
+    this.montage = null
     this.starAt = -1
     this.crossing = -1
     this.sighting = -1
@@ -152,6 +187,7 @@ export class Simulation {
       return
     }
     if (this.whistling) return
+    this.whistleAge = 0
     this.whistling = true
     this.sound.whistle(this.s.whistle, w)
     const crossing = Math.round((this.s.miles - 6) / 15)
@@ -165,9 +201,9 @@ export class Simulation {
       Object.assign(this.birds[j], {
         age: 0,
         life: 5,
-        x: 6 + j * 0.32,
-        y: 2 + Math.random() * 2,
-        z: -3 - Math.random() * 4,
+        x: (Math.abs(w.depot) < 23 ? w.depot + 5 : Math.round(w.pos / 20) * 20 - w.pos) + j * 0.31,
+        y: 5.4 + Math.random() * 0.65,
+        z: -5 + Math.random() * 0.7,
       })
   }
 
@@ -183,7 +219,7 @@ export class Simulation {
     this.sound.bell()
   }
   inhale() {
-    if (this.drag > 0 || this.cool > 0) return
+    if (this.montage != null || this.drag > 0 || this.cool > 0) return
     this.drag = 0.1
     this.sound.inhale()
   }
@@ -193,16 +229,22 @@ export class Simulation {
     this.exhale = 1.9
     this.cool = 0.7
     this.sound.breath()
-    if (++this.drags >= 6) {
-      this.drags = 0
-      this.s.calm = 30
-      this.cool = 3
-      postcard(this.s, 'The rails tick as the iron cools.')
-      this.notify("Conductor's Calm  +15% scenic fares")
-    }
+    if (++this.drags >= 6) this.montage = 0
   }
   update(dt, w, riding, t) {
     const s = this.s
+    this.whistleAge += dt
+    if (this.montage != null && this.montage < 1) {
+      this.montage = Math.min(1, this.montage + dt / (s.reduced ? 9 : 6))
+      if (this.montage === 1) {
+        s.hour = 21
+        s.calm = 30
+        const id = s.miles / 75
+        if (!s.completed.includes(id)) s.completed.push(id)
+        postcard(s, 'Sunset · ' + places[id].name, route(s))
+        this.event?.('stamp', 'Conductor’s Calm · +20% scenic fares')
+      }
+    }
     const old = s.speed
     if (riding) {
       const dx = advance(s, dt, w, this.event, this.stoke > 0)
