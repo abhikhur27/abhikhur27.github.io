@@ -112,6 +112,32 @@ function plume(brush,frame,t,power,r){
     brush.dotAt(p,age<.2?'@':age<.5?'8':age<.7?'*':'.',age<.24?ivory:age<.5?hot:flame,1-age*.73);
   }
 }
+// Short, cold jets from the shoulders and tail. Their direction follows
+// the impulse, so a burn is still readable while drifting sideways.
+function jets(brush,pos,axes,scale,t,braking,pitch,yaw){
+  const [nose,wing,belly]=axes;
+  function vent(origin,direction,strength){
+    if(strength<.025)return;
+    const out=unit(direction);
+    for(let i=0;i<55;i++){
+      const u=(i*.61803+t*2.7)%1;
+      const d=u*scale*strength;
+      const point=add(add(add(origin,out,d*4.2),wing,d*.31*cos(i)),belly,d*.31*sin(i));
+      brush.dotAt(point,u<.28?'#':u<.52?'8':u<.74?'+':'.',u<.28?hot:16,1-u*.58);
+    }
+  }
+  for(const side of [-1,1]){
+    const shoulder=add(add(pos,nose,scale*2.8),wing,scale*side*1.03);
+    vent(shoulder,add(braking,wing,side*.22),norm(braking));
+    // Opposed pairs turn the hull without pushing the center of mass.
+    const turnJet=add(mul(wing,pitch),belly,yaw);
+    if(norm(turnJet)>.02){
+      const axis=mul(unit(turnJet),-side);
+      const port=add(add(pos,nose,side*scale*2.3),axis,scale*1.04);
+      vent(port,axis,.66*norm(turnJet));
+    }
+  }
+}
 function craft(brush,pos,axes,scale,t,power){
   const frame=model(brush,pos,axes,scale);
   const {piece,pipe,at}=frame;
@@ -189,13 +215,31 @@ window.createFlight=function({view,date,grid,reduce,offsets}){
   let camYaw=0,camPitch=0,camZoom=1, zoomTarget=1, bank=0;
   let clock=-dive, eva=false, power=0, boots=ZERO, jet=ZERO, di=0;
   let stage=null,arc=0, look=pos, orbitDistance=.39;
+  let throttle=0,retro=0,burnDirection=ZERO;
+  let bankRate=0,lag=ZERO,lagRate=ZERO;
+  let pitchJet=0,yawJet=0;
+  const buttons={};
+  // A tap opens a valve for one minimum pulse. Reversing direction cancels
+  // the previous pulse instead of making opposing controls fight each other.
+  function pulse(id,press,seconds){
+    if(press&&press!==buttons[id]?.press)buttons[id]={value:press,until:clock+seconds};
+    const key=buttons[id];
+    if(!key)return 0;
+    key.press=press;
+    return press||(clock<key.until?key.value:0);
+  }
+  function release(){
+    for(const id in buttons)delete buttons[id];
+    throttle=retro=power=pitchJet=yawJet=pitchRate=yawRate=bankRate=0;
+    lag=lagRate=burnDirection=ZERO;
+  }
   const dtRelease=1.62;
   const canWalk=()=>clock>=3.4;
   const phase=()=>clock<0?'approach':eva?'spacewalk':canWalk()?'flight':'ascent';
   const speed=()=>norm(velocity)*velocityScale;
   const state=()=>({
     phase:phase(), altitude:max(0,(norm(pos)-surface)*6371), speed:speed(),
-    eva, canEva:canWalk(), thrust:power>0, tether:eva?norm(boots)*100:0,
+    eva, canEva:canWalk(), thrust:power>.05, braking:retro>.05, tether:eva?norm(boots)*100:0,
     separated:stage!==null, pitch:theta*180/PI, yaw:phi*180/PI,
     evaSpeed:eva?norm(jet)*100:0, elapsed:clock
   });
@@ -219,14 +263,20 @@ window.createFlight=function({view,date,grid,reduce,offsets}){
   }
   function step(dt,keys){
     const has=(...list)=>list.some(k=>keys.has(k));
-    const up=Number(has('KeyW','ArrowUp'))-Number(has('KeyS','ArrowDown'));
-    const right=Number(has('KeyD','ArrowRight'))-Number(has('KeyA','ArrowLeft'));
-    const boost=has('Space'),brake=has('Shift','ShiftLeft','ShiftRight');
-    const engagement=1-exp(-dt*6);
-    pitchRate=lerp(pitchRate,up*1.85,engagement);
-    yawRate=lerp(yawRate,right*2.3,engagement);
-    bank=lerp(bank,right*.42,engagement);
+    const up=pulse('pitch',Number(has('KeyW','ArrowUp'))-Number(has('KeyS','ArrowDown')),.056);
+    const right=pulse('yaw',Number(has('KeyD','ArrowRight'))-Number(has('KeyA','ArrowLeft')),.056);
+    const engine=pulse('drive',has('Shift','ShiftLeft','ShiftRight')?-1:has('Space')?1:0,.1);
+    const boost=engine>0,brake=engine<0;
+    // Angular momentum persists briefly after release. Opposite input fires
+    // the counter-jet immediately, without waiting for the original turn to end.
+    const response=(v,input)=>1-exp(-dt*(input*v<0?25:input?15:10));
     if(!eva){
+      pitchJet=lerp(pitchJet,up-pitchRate/1.85,1-exp(-dt*18));
+      yawJet=lerp(yawJet,right-yawRate/2.3,1-exp(-dt*18));
+      pitchRate=lerp(pitchRate,up*1.85,response(pitchRate,up));
+      yawRate=lerp(yawRate,right*2.3,response(yawRate,right));
+      bankRate+=((right*(quiet()?.2:.48)-bank)*100-bankRate*(quiet()?20:10))*dt;
+      bank+=bankRate*dt;
       theta=clamp(theta+pitchRate*dt,-PI*.5,PI*.5);
       phi+=yawRate*dt;
     }
@@ -237,15 +287,35 @@ window.createFlight=function({view,date,grid,reduce,offsets}){
       const burn=ease((clock-.5)/2.85);
       theta=lerp(theta,(1-burn)*PI*.5,1-exp(-dt*(up?.3:7)));
       const radial=dot(velocity,normal);
-      const drive=mu/norm(pos)**2+4.4*(cruise-norm(pos))-3.8*radial;
+      const tangent2=max(0,dot(velocity,velocity)-radial*radial);
+      const drive=mu/norm(pos)**2-tangent2/norm(pos)+5.5*(cruise-norm(pos))-4.2*radial;
       const targetSpeed=sqrt(mu/cruise)*burn;
       velocity=add(velocity,normal,drive*dt);
       velocity=add(velocity,along,(targetSpeed-dot(velocity,along))*(1-exp(-5*dt)));
     }
-    power=eva?(boost||up||right?1:0):brake?0:boost?1.3:climbing?.88:0;
-    if(!eva&&boost&&!brake)velocity=add(velocity,orientation()[0],dt*.17);
-    if(!eva&&brake)velocity=mul(velocity,exp(-dt*1.4));
-    if(norm(velocity)>.49)velocity=mul(unit(velocity),.49);
+    let kick=ZERO;
+    if(eva){
+      power=!brake&&(boost||up||right)?1:0;
+    }else{
+      const nose=orientation()[0];
+      // Ease off prograde thrust as the orbit grows (vis-viva). No speed
+      // clamp or drag during coasting, and a retrograde burn always works.
+      const margin=mu*(2/norm(pos)-1/3)-dot(velocity,velocity);
+      const prograde=unit(velocity);
+      const taper=max(0,dot(nose,prograde))*(1-clamp(margin/.019,0,1));
+      const drive=add(nose,prograde,-taper);
+      throttle=brake?0:lerp(throttle,Number(boost),1-exp(-dt*(boost?34:19)));
+      retro=boost?0:lerp(retro,Number(brake),1-exp(-dt*(brake?31:21)));
+      if(throttle<.001)throttle=0;
+      if(retro<.001)retro=0;
+      const braking=retro*min(1,norm(velocity)*9);
+      burnDirection=mul(prograde,braking);
+      // Preserve steering authority even at high energy. Braking always
+      // opposes actual drift, independent of the direction the pilot faces.
+      kick=add(mul(drive,throttle),burnDirection,-1.35);
+      velocity=add(velocity,kick,.155*dt);
+      power=max(climbing&&!brake?.88:0,throttle*(.42+norm(drive)));
+    }
     // Kick-drift-kick keeps a released vehicle orbiting when no keys are held.
     const gravity=p=>-mu/(norm(p)**3);
     velocity=add(velocity,pos,.5*dt*gravity(pos));
@@ -253,8 +323,10 @@ window.createFlight=function({view,date,grid,reduce,offsets}){
     velocity=add(velocity,pos,.5*dt*gravity(pos));
     reframe();
     if(norm(pos)<surface){
+      const impact=max(0,-dot(velocity,normal));
       pos=mul(normal,surface);
-      velocity=add(velocity,normal,-1.45*min(0,dot(velocity,normal)));
+      velocity=add(velocity,normal,1.45*impact);
+      if(!quiet()&&impact>.015)lagRate=add(lagRate,normal,-min(impact,.14));
     }
     if(clock>=dtRelease&&!stage)detach();
     if(stage&&clock-dtRelease<4)for(const b of stage){
@@ -264,9 +336,11 @@ window.createFlight=function({view,date,grid,reduce,offsets}){
     if(eva){
       const forward=turn(across,along,-camYaw);
       const lateral=turn(along,across,camYaw);
-      jet=add(jet,lateral,right*dt*.14);
-      jet=add(jet,normal,up*dt*.14);
-      jet=add(jet,forward,boost?dt*.14:0);
+      if(!brake){
+        jet=add(jet,lateral,right*dt*.14);
+        jet=add(jet,normal,up*dt*.14);
+        jet=add(jet,forward,boost?dt*.14:0);
+      }
       jet=mul(jet,exp(-dt*(brake?9:.54)));
       boots=add(boots,jet,dt);
       // A suit can float freely until it reaches the end of the line.
@@ -288,6 +362,15 @@ window.createFlight=function({view,date,grid,reduce,offsets}){
     camZoom=lerp(camZoom,zoomTarget,fade);
     const fraction=clamp(1-grid.w/grid.h,0,.7);
     look=add(pos,boots,di*(.71+.14*fraction));
+    // Let the rocket pull ahead of its sprung camera during a burn. Only
+    // the framing moves; there is no artificial shake or change in velocity.
+    if(!quiet()&&!eva){
+      const target=mul(kick,-.017*camZoom);
+      const restoring=mul(add(target,lag,-1),100);
+      lagRate=add(lagRate,add(restoring,lagRate,-10),dt);
+      lag=add(lag,lagRate,dt);
+      look=add(look,lag);
+    }
     orbitDistance=lerp(.39,.204-fraction*.05,di)*camZoom;
     arc+=dt;
   }
@@ -325,6 +408,9 @@ window.createFlight=function({view,date,grid,reduce,offsets}){
     const brush=painter(g,unit(mul(body,-1)));
     const axes=orientation();
     craft(brush,body,axes,size,clock,eva?0:power);
+    if(!eva&&(retro>.01||abs(pitchJet)+abs(yawJet)>.02)){
+      jets(brush,body,axes,size,clock,burnDirection,pitchJet,yawJet);
+    }
     if(!stage){
       for(const side of [-1,1])booster(brush,add(body,axes[1],size*side*1.84),axes,size,clock,power);
     }else if(clock-dtRelease<4){
@@ -350,6 +436,7 @@ window.createFlight=function({view,date,grid,reduce,offsets}){
   }
   function action(kind){
     if(kind==='eva'&&canWalk()){
+      release();
       eva=!eva;
       if(eva){
         boots=add(mul(along,.102),normal,.029);
@@ -358,6 +445,7 @@ window.createFlight=function({view,date,grid,reduce,offsets}){
       camYaw=camPitch=0;zoomTarget=1;
     }
     if(kind==='home'){
+      release();
       clock=max(clock,3.4);
       pos=mul(normal,cruise);velocity=mul(along,sqrt(mu/cruise));
       theta=phi=camPitch=camYaw=bank=pitchRate=yawRate=0;

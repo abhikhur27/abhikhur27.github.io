@@ -10,6 +10,15 @@ const {Grid,core}=window.spaceRenderer;
 const grid=new Grid(pen);
 const sky='#000',gold='#ffbf60';
 const timeInput=$('date'), keys=new Set();
+// A phone tap can start and finish between two paints. Hold its leading
+// edge until one physics tick has actually seen it.
+const pressedSinceTick=new Set(), flightKeys=new Set();
+function engage(code){
+  if(!keys.has(code))pressedSinceTick.add(code);
+  keys.add(code);
+  flightPaused=false;
+  wake();
+}
 const rates=[1,7,26,80,-7,-26];
 let rate=2, paused=reduce.matches, sheet='', zen=false, flightPaused=false;
 let compact=false, touch=false, line=44, left=0, right=0, top=0, bottom=0;
@@ -275,14 +284,17 @@ function flightHUD(){
   $('eva').disabled=!s.canEva;
   row(x,y,right-x,controls);
   if(pilot){
-    row(x,y-line,right-x,[['burn','Thrust',11,s.thrust?gold:ivory],['brake','Brake',9]]);
+    row(x,y-line,right-x,[['burn','Thrust',11,s.thrust?gold:ivory],['brake','Brake',9,s.braking?gold:ivory]]);
     const u=Math.min(48,Math.floor((x-left)/3));
     button('up','^',left+u,y-line,u);
     button('down','v',left+u,y,u);
     button('left','<',left,y,u);
     button('right','>',left+2*u,y,u);
   }else{
-    text(s.eva?'WASD to move    Space to jet    Shift to brake':'WASD to steer    Space for thrust    Shift to brake',left+8,y+line/2,ivory);
+    const helm=left+8, baseline=y+line/2;
+    text(s.eva?'WASD to move':'WASD to steer',helm,baseline,ivory);
+    text(s.eva?'Space to jet':'Space for thrust',helm+143,baseline,s.thrust?gold:ivory);
+    text('Shift to brake',helm+311,baseline,s.braking?gold:ivory);
     text(s.canEva?(s.eva?'E to board':'E to spacewalk'):'Drag to orbit the camera',right-8,y-13,ice,'right',12);
   }
 }
@@ -351,7 +363,7 @@ function updateDate(){
   if(latestDay!==next){latestDay=next;timeInput.value=next}
 }
 function resetInput(){
-  keys.clear();pointers.clear();held.clear();
+  keys.clear();pressedSinceTick.clear();pointers.clear();held.clear();
   active=null;hover=-1;mouseOver='';canvas.style.cursor='grab';
 }
 function panel(name=''){
@@ -370,7 +382,7 @@ function leaveFlight(){
   resetInput();flight=null;zen=false;lastFrame=0;
   canvas.focus({preventScroll:true});wake();
 }
-function action(command){flight?.action(command);flightPaused=false;wake()}
+function action(command){pressedSinceTick.clear();flight?.action(command);flightPaused=false;wake()}
 function pause(){
   if(flight)flightPaused=!flightPaused;
   else paused=!paused;
@@ -383,7 +395,13 @@ function frame(ts){
   lastFrame=ts;
   let moving=false;
   if(flight){
-    flight.draw(flightPaused?0:dt,keys);
+    if(pressedSinceTick.size && !flightPaused && dt>0){
+      flightKeys.clear();
+      for(const code of keys)flightKeys.add(code);
+      for(const code of pressedSinceTick)flightKeys.add(code);
+      flight.draw(dt,flightKeys);
+      pressedSinceTick.clear();
+    }else flight.draw(flightPaused?0:dt,keys);
     moving=!flightPaused;
   }else{
 
@@ -513,14 +531,14 @@ canvas.onwheel=e=>{
 function hold(id,name,code){
   const el=register(id,name);
   el.onpointerdown=e=>{
-    el.setPointerCapture(e.pointerId);held.set(id,code);keys.add(code);flightPaused=false;wake();
+    el.setPointerCapture(e.pointerId);held.set(id,code);engage(code);
   };
   el.onpointerup=el.onpointercancel=el.onlostpointercapture=()=>{
     held.delete(id);keys.delete(code);wake();
   };
   el.onkeydown=e=>{
     if(e.key==='Enter'||e.key===' '){
-      e.preventDefault();held.set(id,code);keys.add(code);flightPaused=false;wake();
+      e.preventDefault();held.set(id,code);engage(code);
     }
   };
   el.onkeyup=el.onpointerup;
@@ -586,7 +604,7 @@ document.addEventListener('keydown',e=>{
     if(e.code==='KeyE'&&!e.repeat&&flight.state.canEva)action('eva');
     else if(e.code==='KeyP'&&!e.repeat)pause();
     else if(/^(Key[WASD]|Arrow(Up|Down|Left|Right)|Space|ShiftLeft|ShiftRight)$/.test(e.code)){
-      flightPaused=false;keys.add(e.code);
+      engage(e.code);
     }else return;
   }else if(/^[0-8]$/.test(e.key))choose(+e.key);
   else switch(e.key){
