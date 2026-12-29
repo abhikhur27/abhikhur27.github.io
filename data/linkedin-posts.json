@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-29T11:39:08.613Z",
+  "updatedAt": "2026-12-29T14:00:11.574Z",
   "profileUrl": "https://www.linkedin.com/in/abhimanyu-khurana-64821b185/",
   "posts": [
     {
@@ -43,7 +43,7 @@
       "id": "linkedin-7512377790130843648",
       "source": "linkedin",
       "title": "I’ve been working on GridironDEX, an interactive football reference and play-design tool I built because most football glossaries stop at definitions.",
-      "publishedAt": "2026-10-04T05:07:18.396Z",
+      "publishedAt": "2026-10-04T05:07:18.379Z",
       "url": "https://www.linkedin.com/feed/update/urn:li:activity:7512377790130843648/",
       "excerpt": "I’ve been working on GridironDEX, an interactive football reference and play-design tool I built because most football glossaries stop at definitions. It now has 105 reviewed concepts covering formations, coverage, fr...",
       "body": "I’ve been working on GridironDEX, an interactive football reference and play-design tool I built because most football glossaries stop at definitions.  It now has 105 reviewed concepts covering formations, coverage, fronts, blocking, special teams, and more. The tactical mode lets you choose personnel, draw routes, test calls against randomized defensive looks, and play through full drives.  The interesting engineering problem was keeping the diagram, simulation, contact timing, ball movement, and outcome logic on one deterministic clock. I built it with React and TypeScript.  Try it here: https://gridiron-dex.com  #React #TypeScript #SportsAnalytics #SportsTechnology"
