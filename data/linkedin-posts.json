@@ -1,8 +1,17 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-10T13:15:09.961Z",
+  "updatedAt": "2026-12-29T11:17:35.255Z",
   "profileUrl": "https://www.linkedin.com/in/abhimanyu-khurana-64821b185/",
   "posts": [
+    {
+      "id": "linkedin-7538406476923580416",
+      "source": "linkedin",
+      "title": "After three weeks of messing with it, I should probably tell people I have a newsletter.",
+      "publishedAt": "2026-12-15T00:56:00.917Z",
+      "url": "https://www.linkedin.com/feed/update/urn:li:activity:7538406476923580416/",
+      "excerpt": "After three weeks of messing with it, I should probably tell people I have a newsletter. It's called Abhi's notes, and it lives on my website. Every Monday at 8 AM Central, I write about what I've been reading, listen...",
+      "body": "After three weeks of messing with it, I should probably tell people I have a newsletter.\nIt's called Abhi's notes, and it lives on my website. Every Monday at 8 AM Central, I write about what I've been reading, listening to, thinking about, and building. Expect books, music, movies, math, computer science, and the occasional rather long tangent.\nI'm especially happy with this week's project: a little interactive duck pond rendered in colored text characters.\nYou can feed the duck, make it quack, skip stones, bother the frog, and change the weather. Underneath the punctuation is a 3D scene with lighting, ray casting, and some simple physics to keep the duck bobbing around. I wrote out the mathematical logic by hand and used AI to help with precomputation. This week's devlog explains how it all works.\nThe rest of the issue somehow makes its way from AI and mathematics to Dyson swarms before arriving at the duck. I do eventually get to the point, I promise.\nRead this week's issue:\nhttps://lnkd.in/gwm9xk9b\nHang out with the duck:\nhttps://abhikhur.com/duck/\nSubscribe here if you'd like the next one in your inbox. Remember to confirm the email after signing up:\nhttps://abhikhur.com/blog/"
+    },
     {
       "id": "linkedin-7528972542490001408",
       "source": "linkedin",
@@ -25,7 +34,7 @@
       "id": "linkedin-7520663480509689856",
       "source": "linkedin",
       "title": "I’ve redone my website again.",
-      "publishedAt": "2026-10-27T01:51:40.923Z",
+      "publishedAt": "2026-10-27T01:51:40.907Z",
       "url": "https://www.linkedin.com/feed/update/urn:li:activity:7520663480509689856/",
       "excerpt": "I’ve redone my website again. I think I’m keeping this one!!!! I keep changing it because I never really know what someone takes away from it. I know what I’m trying to say about myself, but does that actually come ac...",
       "body": "I’ve redone my website again. I think I’m keeping this one!!!!\nI keep changing it because I never really know what someone takes away from it. I know what I’m trying to say about myself, but does that actually come across when someone spends a minute looking? (Part of doing what I do is having your work and what you build constantly perceived and critiqued)\nThis time I went stupid simple. My projects, what they actually do, and my resume. Some portfolios get a little carried away (yes, I’m talking about you, WebGL warriors). I don't want to play a video game to learn about you (I don't end up learning about you). Typeset font. All in a lowkey, lo-fi, lo-tech way.\nObviously, I still left some Easter eggs.\nIn this day and age I have spent a lot of time getting good at using AI to code, regardless, finding random hidden things in video games was one of my favorite parts of playing them as a kid. So just to make sure I still got it I implemented a feature all by myself (I know so crazy), if you spam click my profile picture too quickly, it grows rocket boosters and flies off the page. Probably unnecessary, but that part makes me happy.\nI think this version feels more like me. Hopefully I can leave it alone long enough for someone else to actually see it.\nTake a look: https://abhikhur.com\nAnd if you’re hiring, especially take a look. I’m studying computer science and mathematics at UT Dallas and looking for more software engineering and research opportunities. <333"
